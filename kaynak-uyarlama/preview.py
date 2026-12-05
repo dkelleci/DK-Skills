@@ -1,0 +1,63 @@
+"""Önizleme ve taşma kontrolü.
+
+python3 preview.py <project_klasörü> <çıktı_klasörü> [slayt_id ...]
+
+- Her slaydın PNG önizlemesini (960×540) üretir.
+- 8'li temas sayfaları (sheetNN.png) oluşturur.
+- Görünen öğelerin alt sınırı 1000 px'i ya da sağ sınırı 1800 px'i aşan slaytları OVER ile işaretler.
+- 52 KB'ı aşan SVG'leri bildirir.
+"""
+import glob
+import json
+import os
+import re
+import sys
+
+from PIL import Image
+from playwright.sync_api import sync_playwright
+
+proj, outdir = sys.argv[1], sys.argv[2]
+only = sys.argv[3:]
+os.makedirs(outdir, exist_ok=True)
+deck = json.load(open(os.path.join(proj, "deck.json")))
+css = open(os.path.join(proj, "deck.css")).read()
+ids = [i for i in deck["order"] if not only or i in only]
+body = "".join(open(f"{proj}/slides/{i}.html").read().replace("<aside>", '<aside style="display:none">') for i in ids)
+html = f"""<html><head><meta charset="utf-8"><style>*{{margin:0;padding:0}} body{{background:#888}}
+section{{width:1920px;height:1080px;position:relative;overflow:hidden;margin-bottom:20px}}
+{css}</style></head><body>{body}</body></html>"""
+hp = os.path.join(outdir, "_preview.html")
+open(hp, "w").write(html)
+
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    pg = b.new_page(viewport={"width": 1920, "height": 1080}, device_scale_factor=0.5)
+    pg.goto("file://" + os.path.abspath(hp))
+    pg.wait_for_timeout(500)
+    rep = pg.evaluate("""() => [...document.querySelectorAll('section')].map(s => {
+      const r = s.getBoundingClientRect(); let mb = 0, mr = 0;
+      s.querySelectorAll('*').forEach(e => { if (e.closest('aside')) return; const q = e.getBoundingClientRect();
+        if (q.width && q.height) { mb = Math.max(mb, q.bottom - r.top); mr = Math.max(mr, q.right - r.left); }});
+      return [s.id, Math.round(mb), Math.round(mr)]; })""")
+    over = [(sid, mb, mr) for sid, mb, mr in rep if mb > 1000 or mr > 1800]
+    for sid in ids:
+        pg.locator(f"section#{sid}").screenshot(path=os.path.join(outdir, f"{sid}.png"))
+    b.close()
+
+for k in range(0, len(ids), 8):
+    ims = [Image.open(os.path.join(outdir, f"{i}.png")) for i in ids[k:k + 8]]
+    W, H = ims[0].size
+    sh = Image.new("RGB", (W * 2 + 10, H * 4 + 30), "gray")
+    for j, im in enumerate(ims):
+        sh.paste(im, ((j % 2) * (W + 10), (j // 2) * (H + 10)))
+    sh.save(os.path.join(outdir, f"sheet{k // 8:02d}.png"))
+
+big = []
+for f in glob.glob(os.path.join(proj, "slides", "*.html")):
+    for s in re.findall(r"<svg.*?</svg>", open(f).read(), re.S):
+        if len(s.encode()) > 52000:
+            big.append((os.path.basename(f), len(s.encode())))
+
+print(f"{len(ids)} slayt önizlendi; {len(range(0, len(ids), 8))} temas sayfası.")
+print("Taşan slaytlar:", over or "yok")
+print("52 KB'ı aşan SVG:", big or "yok")
