@@ -89,3 +89,46 @@ def line_clip(m, n, xmin, xmax, ymin, ymax):
                 pts.append((x, y))
     pts = sorted(set(pts))
     return pts[0], pts[-1]
+
+
+def clip_seg(x1, y1, x2, y2, ymin, ymax):
+    """Doğru parçasını yatay bantla [ymin, ymax] kırpar; dışarıda kalıyorsa None."""
+    if y1 == y2:
+        return (x1, y1, x2, y2) if ymin <= y1 <= ymax else None
+    t = []
+    for yb in (ymin, ymax):
+        s = (yb - y1) / (y2 - y1)
+        if 0 < s < 1:
+            t.append(s)
+    pts = [0.0] + sorted(t) + [1.0]
+    best = None
+    for a, b in zip(pts, pts[1:]):
+        m = (a + b) / 2
+        ym = y1 + m * (y2 - y1)
+        if ymin - 1e-9 <= ym <= ymax + 1e-9:
+            best = (x1 + a * (x2 - x1), y1 + a * (y2 - y1), x1 + b * (x2 - x1), y1 + b * (y2 - y1))
+    return best
+
+
+def abs_graph(m, n, c=0, sign=1, xmin=-5, xmax=5, ymin=-5, ymax=5, color=None, x_from=None, x_to=None,
+              ends=(None, None), vertex_dot=False):
+    """y = sign*|m*x + n| + c grafiğinin plane() öğeleri (iki kol, pencereye kırpılmış).
+    x_from/x_to: tanım aralığı (verilmezse pencere); ends: tanım uçlarındaki nokta türü (True dolu, False boş)."""
+    color = color or BLUE
+    f = lambda x: sign * abs(m * x + n) + c
+    a = xmin if x_from is None else x_from
+    b = xmax if x_to is None else x_to
+    x0 = -n / m
+    xs = [a] + ([x0] if a < x0 < b else []) + [b]
+    items = []
+    for p, q in zip(xs, xs[1:]):
+        s = clip_seg(p, f(p), q, f(q), ymin, ymax)
+        if s:
+            items.append(("seg", s[0], s[1], s[2], s[3], color, None, None))
+    if x_from is not None and ends[0] is not None and ymin <= f(a) <= ymax:
+        items.append(("pt", a, f(a), ends[0], color))
+    if x_to is not None and ends[1] is not None and ymin <= f(b) <= ymax:
+        items.append(("pt", b, f(b), ends[1], color))
+    if vertex_dot and a <= x0 <= b:
+        items.append(("pt", x0, f(x0), True, color))
+    return items
