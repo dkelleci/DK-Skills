@@ -87,3 +87,5 @@ section h3 { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 38px; f
 .g4s .fth, .g4s .ftr { grid-template-columns: 380px 1fr 1fr 1fr; }
 .qfig .stc { width: 820px; }
 .qfig svg { flex-shrink: 0; }
+.figrow > svg { flex-shrink: 0; }
+.figrow > div, .figrow > .card { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 20px; }

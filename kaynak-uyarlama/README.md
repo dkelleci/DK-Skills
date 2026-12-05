@@ -8,7 +8,7 @@
 |---|---|
 | `texsvg.py` | LaTeX → düzleştirilmiş SVG (glifler ve çizgiler tek yol; önbellekli). `formula_svg(tex, px)` |
 | `numline.py` | Sayı doğrusu: açık/kapalı uçlar, sınırsız aralıklar, üst etiketler. `numline(lo, hi, width, ticks, segs)` |
-| `plane.py` | Koordinat düzlemi: eksenler, tikler, ızgara, doğru parçaları, dolu/boş noktalar, kesikli kılavuzlar, ayrı x/y ölçeği. `plane(...)`, `ints()`, `line_clip()` |
+| `plane.py` | Koordinat düzlemi: eksenler, tikler, ızgara, doğru parçaları, dolu/boş noktalar, kesikli kılavuzlar, ayrı x/y ölçeği. `plane(...)`, `ints()`, `line_clip()`; mutlak değer grafikleri için `abs_graph(m, n, c, sign, …)` (y = sign·|mx + n| + c, pencereye kırpılmış iki kol) ve `clip_seg()` |
 | `figs.py` | Genel çizim yardımcıları (`lab`, `rect`, `arrow`, `dim`), işaret tablosu (`isaret`), hazır alan modelleri (`fig_kare_farki`, `fig_tam_kare`) |
 | `slides.py` | Deste ve slayt türleri: `Deck.cover`, `hedef`, `divider`, `concept`, `question`, `summary`, `write`; içerik yardımcıları `F`, `st`, `card`, `example`, `dtable`, `ptable`, `vtable`, `blank_line` |
 | `preview.py` | Playwright önizlemesi, 8'li temas sayfaları, taşma ve SVG boyutu denetimi |
