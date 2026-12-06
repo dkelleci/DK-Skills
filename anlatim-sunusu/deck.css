@@ -1,4 +1,4 @@
-/* matematik-anlatim-sunusu'na özgü düzen sınıfları. Temel tema ortak/temel.css'te. */
+/* anlatim-sunusu'na özgü düzen sınıfları. Temel tema ortak/temel.css'te. */
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
 .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 26px; }
 .opts { display: flex; flex-direction: column; gap: 12px; }
