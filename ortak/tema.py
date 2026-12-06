@@ -1,6 +1,6 @@
 """Ortak görsel tema (C paleti: lacivert, bordo, altın; DejaVu yazı tipleri).
 
-matematik-anlatim-sunusu ve kaynak-uyarlama aynı değerleri buradan alır.
+anlatim-sunusu ve kaynak-uyarlama aynı değerleri buradan alır.
 """
 import os
 

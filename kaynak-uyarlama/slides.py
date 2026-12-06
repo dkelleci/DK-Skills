@@ -6,7 +6,7 @@ Kullanım:
     d.cover(...); d.hedef(...); d.divider(...); d.concept(...); d.question(...)
     d.write(sections={...}, fonts=(regular_src, bold_src))
 
-Görsel tema ve çizim/formül araçları ortak/ klasöründen gelir (matematik-anlatim-sunusu ile aynı).
+Görsel tema ve çizim/formül araçları ortak/ klasöründen gelir (anlatim-sunusu ile aynı).
 """
 import datetime
 import glob

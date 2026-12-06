@@ -1,7 +1,7 @@
-"""matematik-anlatim-sunusu için deste kurucu (ortak tema ve araçlarla).
+"""anlatim-sunusu için deste kurucu (ortak tema ve araçlarla).
 
 Kullanım:
-    import sys; sys.path.insert(0, "/home/claude/dk-skills/matematik-anlatim-sunusu")
+    import sys; sys.path.insert(0, "/home/claude/dk-skills/anlatim-sunusu")
     from sunu import *
     d = Deste("Başlık", "/home/claude/sunu/project")
     d.kapak(...); d.bolum(...); d.anlatim(...); d.soru(...); d.cozumler(...); d.ozet(...)
