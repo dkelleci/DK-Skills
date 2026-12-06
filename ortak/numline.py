@@ -1,11 +1,11 @@
-from texsvg import render, paths
+from texsvg import render, paths, SCALE
+from tema import DARK, BLUE, CARD
 
-ACC = "#E07A2F"
-NAVY = "#1F2A37"
-GRID = "#1F2A37"
+ACC = BLUE   # aralık rengi
+NAVY = DARK
 
 
-def numline(lo, hi, width=1000, ticks=(), segs=(), color=ACC, bg="#FFFDF9", label_px=27,
+def numline(lo, hi, width=1000, ticks=(), segs=(), color=ACC, bg=CARD, label_px=27,
             ink=NAVY, height=None, aria="Sayı doğrusu", above=()):
     """ticks: [(value, tex)], segs: [dict(a, b, ac, bc)] a/b None => infinity.
     above: [(x1, x2, tex)] braces/labels above axis (simple bracket)."""
@@ -41,7 +41,7 @@ def numline(lo, hi, width=1000, ticks=(), segs=(), color=ACC, bg="#FFFDF9", labe
             els.append(f'<circle cx="{x:.1f}" cy="{ay}" r="11" fill="{color}"/>')
         else:
             els.append(f'<circle cx="{x:.1f}" cy="{ay}" r="10" fill="{bg}" stroke="{color}" stroke-width="4"/>')
-    sc = label_px * 1.42 / 10
+    sc = label_px * SCALE / 10
     for v, tex in ticks:
         if not tex:
             continue
@@ -59,4 +59,4 @@ def numline(lo, hi, width=1000, ticks=(), segs=(), color=ACC, bg="#FFFDF9", labe
     H = height or (ay + 20 + 52)
     W = width
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
-            f'aria-label="{aria}">' + "".join(els) + "</svg>")
+            f'aria-label="{aria}" style="width:{W}px;height:{H}px;flex-shrink:0">' + "".join(els) + "</svg>")

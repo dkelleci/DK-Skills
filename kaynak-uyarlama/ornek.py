@@ -1,7 +1,7 @@
 """Kütüphaneyi deneyen küçük örnek deste.
 
-python3 ornek.py /tmp/ornek/project
-python3 preview.py /tmp/ornek/project /tmp/ornek/shots
+python3 ornek.py /tmp/ornek/project [regular_src bold_src]
+python3 ../ortak/preview.py /tmp/ornek/project /tmp/ornek/shots
 """
 import sys
 
@@ -10,6 +10,7 @@ from figs import fig_kare_farki, isaret, BLUE
 from plane import plane, ints
 
 out = sys.argv[1] if len(sys.argv) > 1 else "/tmp/ornek/project"
+fonts = tuple(sys.argv[2:4]) if len(sys.argv) > 3 else ("/_blob/REGULAR", "/_blob/BOLD")
 d = Deck("Örnek Deste", out)
 
 d.cover("9. SINIF MATEMATİK · ÖRNEK", "Kaynak Uyarlama Örneği", "Kütüphane denemesi", "MAT.9.X.X", "2 kavram · 2 soru")
@@ -27,4 +28,4 @@ d.question("s02", "Kavram 2 · İşaret", f'''
 <div class="qfig"><div class="stc"><p><b>[−3, 2) aralığını sayı doğrusunda gösteriniz.</b></p></div></div>
 {blank_line(-4, 4)}''', wide=True)
 d.summary([("Bir", "metin"), ("İki", "metin"), ("Üç", "metin"), ("Dört", "metin")])
-d.write({"s0": ("Kapak", "cover"), "s1": ("Örnek bölüm", "bolum-a"), "s2": ("Özet", "ozet")})
+d.write({"s0": ("Kapak", "cover"), "s1": ("Örnek bölüm", "bolum-a"), "s2": ("Özet", "ozet")}, fonts)

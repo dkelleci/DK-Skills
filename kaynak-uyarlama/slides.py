@@ -4,20 +4,24 @@ Kullanım:
     from slides import *
     d = Deck("MAT.9.2.1 Doğrusal Fonksiyonlar", out="/tmp/deck/project")
     d.cover(...); d.hedef(...); d.divider(...); d.concept(...); d.question(...)
-    d.write(sections={...})
+    d.write(sections={...}, fonts=(regular_src, bold_src))
+
+Görsel tema ve çizim/formül araçları ortak/ klasöründen gelir (matematik-anlatim-sunusu ile aynı).
 """
 import datetime
 import glob
 import json
 import os
-import shutil
+import sys
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "ortak"))
+
+import tema
 from texsvg import formula_svg
 from numline import numline
 
-NAVY, CREAM, ACC, BLUE = "#1F2A37", "#F6F3EE", "#E07A2F", "#2F6FB0"
-HERE = os.path.dirname(os.path.abspath(__file__))
-FONTS = "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&family=Inter:wght@400;600;700&display=swap"
+NAVY, CREAM, ACC, BLUE = tema.DARK, tema.BG, tema.GARNET, tema.BLUE  # eski adlar (geriye uyum)
 
 # ---------------------------------------------------------------- küçük yardımcılar
 
@@ -60,8 +64,12 @@ def st(num, inner):
 
 
 def card(inner, cls="card"):
-    """cls: "card", "card ex" (örnek), "card note" (bilgi notu), "card dk" (koyu slayt)."""
-    return f'<div class="{cls}">{inner}</div>'
+    """cls: "card", "card ex" (örnek), "card note" (bilgi notu), "card dk" (koyu slayt).
+    Görünüm: ince kenarlı beyaz kart + sol şerit (ayrı div); not kartında şerit yok."""
+    if "note" in cls:
+        return f'<div class="{cls}"><div class="cb">{inner}</div></div>'
+    strip = "strip y" if "dk" in cls else "strip"
+    return f'<div class="{cls}"><div class="{strip}"></div><div class="cb">{inner}</div></div>'
 
 
 def example(inner):
@@ -115,30 +123,30 @@ class Deck:
     # --- slayt türleri
     def cover(self, kicker, title, sub, code, counts, notes=""):
         """kicker: '9. SINIF MATEMATİK · 1. TEMA: SAYILAR' (Türkçe büyük harf elle)."""
-        self.add("cover", "dark cover", f'''<p class="kicker light">{kicker}</p>
+        self.add("cover", "dark cover", f'''<p class="kicker l">{kicker}</p>
 <h1>{title}</h1>
 <p class="csub">{sub}</p>
-<div class="crow"><p class="pill">{code}</p><p class="pill ghost">{counts}</p></div>''', notes)
+<div class="crow"><p class="tag">{code}</p><p class="tag ghost">{counts}</p></div>''', notes)
 
     def hedef(self, outcome_text, components, notes=""):
         """components: [("a", "… <b>belirler</b>."), ...] — 3 kart önerilir."""
         cards = "".join(card(f'<p class="cnum">{k}</p><p>{v}</p>') for k, v in components)
-        self.add("hedef", "light", f'''<p class="kicker">DERSİN HEDEFİ</p>
-<h2>{outcome_text}</h2>
+        self.add("hedef", "light", f'''<div class="head"><p class="kicker">DERSİN HEDEFİ</p>
+<h2>{outcome_text}</h2></div>
 <div class="grid3">{cards}</div>
 <p class="small">Akış: her kavramda önce tanım ve özellik, sonra örnek, ardından uygulama soruları.</p>''', notes)
 
     def divider(self, sid, letter, title, sub, items):
         lis = "".join(f"<li>{i}</li>" for i in items)
-        self.add(sid, "accent divider",
+        self.add(sid, "div divider",
                  f'<p class="dletter">BÖLÜM {letter}</p>\n<h1>{title}</h1>\n<p class="dsub">{sub}</p>\n<ul class="dlist">{lis}</ul>')
 
     def concept(self, sid, kicker, title, body, notes=""):
         """kicker: 'KAVRAM 3 · SAYI KÜMELERİ'."""
-        self.add(sid, "light concept", f'<p class="kicker">{kicker}</p>\n<h2>{title}</h2>\n<div class="cbody">{body}</div>', notes)
+        self.add(sid, "light concept", f'<div class="head"><p class="kicker">{kicker}</p>\n<h2>{title}</h2></div>\n<div class="cbody">{body}</div>', notes)
 
     def question(self, sid, kavram, body, notes="", wide=False):
-        """Soru slaytı: zorluk etiketi yok, çözüm alanı boş.
+        """Soru slaytı: zorluk etiketi yok, çözüm alanı boş ve başlıksız (altın ayıraçla ayrılır).
         wide=False: soru solda, çözüm alanı sağda; wide=True: soru üstte, alan altta.
         Grafikli sorularda body içinde <div class="qfig"><div class="stc">metin</div>SVG</div>."""
         self.qn += 1
@@ -150,19 +158,20 @@ class Deck:
     def summary(self, items):
         """items: [(başlık, metin)] — 4 kart."""
         cards = "".join(card(f"<h3>{h}</h3><p>{t}</p>", "card dk") for h, t in items)
-        self.add("ozet", "dark summary", f'''<p class="kicker light">ÖZET</p>
-<h2 class="lt">Bu derste neler öğrendik?</h2>
+        self.add("ozet", "dark summary", f'''<div class="head"><p class="kicker l">ÖZET</p>
+<h2 class="lt">Bu derste neler öğrendik?</h2></div>
 <div class="grid4">{cards}</div>''')
 
     # --- yazma
-    def write(self, sections):
-        """sections: {"s0": ("Kapak ve dersin hedefi", "cover"), ...}"""
+    def write(self, sections, fonts):
+        """sections: {"s0": ("Kapak ve dersin hedefi", "cover"), ...}
+        fonts: (regular_src, bold_src) — ortak/fonts/*.woff dosyalarının upload_asset ile alınan /_blob/... adresleri."""
         os.makedirs(self.out + "/slides", exist_ok=True)
         for f in glob.glob(self.out + "/slides/*.html"):
             os.remove(f)
         for sid, html in self.slides:
             open(f"{self.out}/slides/{sid}.html", "w").write(html)
-        shutil.copy(os.path.join(HERE, "deck.css"), self.out + "/deck.css")
+        open(self.out + "/deck.css", "w", encoding="utf-8").write(tema.base_css(os.path.join(HERE, "deck.css")))
         order = [s for s, _ in self.slides]
         deck = {
             "v": 5,
@@ -173,8 +182,7 @@ class Deck:
             "cover": "cover",
             "order": order,
             "sections": {k: {"description": d, "start": s} for k, (d, s) in sections.items()},
-            "faces": {"space-grotesk": {"family": "Space Grotesk", "href": FONTS},
-                      "inter": {"family": "Inter", "href": FONTS}},
+            "faces": tema.faces(*fonts),
             "designSystems": [],
         }
         json.dump(deck, open(f"{self.out}/deck.json", "w"), ensure_ascii=False, indent=1)

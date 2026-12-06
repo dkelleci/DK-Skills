@@ -1,26 +1,15 @@
 """Genel çizim yardımcıları ve hazır alan modelleri (etiketler LaTeX yolları)."""
-from texsvg import render, paths
+from texsvg import render, paths, lab
+from tema import DARK, BLUE, GARNET, GOLD, LBLUE, LGOLD, LGARNET, BG2, GRAY
 
-NAVY = "#1F2A37"
-ACC = "#E07A2F"
-BLUE = "#2F6FB0"
-LBLUE = "#CFE0F2"
-LORA = "#F7D9C2"
-GRAY = "#D9D4CC"
-
-
-def lab(tex, cx, cy, px=27, color=NAVY):
-    """label centered at (cx, cy)"""
-    sc = px * 1.42 / 10
-    r = render(tex)
-    w, h = r["w"] * sc, r["h"] * sc
-    e, _, _ = paths(tex, sc, cx - w / 2, cy - h / 2, color)
-    return "".join(e)
+NAVY = DARK      # eski adlar (geriye uyum)
+ACC = GARNET
+LORA = LGOLD
 
 
 def svg(W, H, body, aria):
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
-            f'aria-label="{aria}">' + body + "</svg>")
+            f'aria-label="{aria}" style="width:{W}px;height:{H}px;flex-shrink:0">' + body + "</svg>")
 
 
 def rect(x, y, w, h, fill, stroke=NAVY, sw=2.5, dash=None):
@@ -73,7 +62,7 @@ def fig_kare_farki():
 
 def fig_tam_kare():
     A, B = 250, 110; ox, oy = 70, 50
-    b = rect(ox, oy, A, A, LBLUE) + rect(ox + A, oy, B, A, LORA) + rect(ox, oy + A, A, B, LORA) + rect(ox + A, oy + A, B, B, "#E9EEF4")
+    b = rect(ox, oy, A, A, LBLUE) + rect(ox + A, oy, B, A, LORA) + rect(ox, oy + A, A, B, LORA) + rect(ox + A, oy + A, B, B, LGARNET)
     b += lab("a^2", ox + A / 2, oy + A / 2, 32) + lab("ab", ox + A + B / 2, oy + A / 2, 32) + lab("ab", ox + A / 2, oy + A + B / 2, 32) + lab("b^2", ox + A + B / 2, oy + A + B / 2, 32)
     b += dim(ox, oy - 22, ox + A, oy - 22, "a", (0, -20)) + dim(ox + A, oy - 22, ox + A + B, oy - 22, "b", (0, -20))
     b += dim(ox - 24, oy, ox - 24, oy + A, "a", (-20, 0)) + dim(ox - 24, oy + A, ox - 24, oy + A + B, "b", (-20, 0))

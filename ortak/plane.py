@@ -1,8 +1,6 @@
 """Koordinat düzlemi SVG'leri (etiketler LaTeX yolları)."""
 from figs import lab, svg, NAVY, ACC, BLUE
-
-GRIDC = "#DDD5C8"
-BG = "#FFFDF9"
+from tema import GRID as GRIDC, CARD as BG, GRAY
 
 
 def plane(xmin, xmax, ymin, ymax, u=48, xt=(), yt=(), grid=False, items=(), lpx=26, aria="Koordinat düzlemi",
@@ -47,7 +45,7 @@ def plane(xmin, xmax, ymin, ymax, u=48, xt=(), yt=(), grid=False, items=(), lpx=
         k = it[0]
         if k == "dash":
             _, x1, y1, x2, y2 = it
-            b += f'<path fill="none" stroke="{NAVY}" stroke-width="1.8" stroke-dasharray="6 5" d="M{X(x1):.1f} {Y(y1):.1f} L{X(x2):.1f} {Y(y2):.1f}"/>'
+            b += f'<path fill="none" stroke="{GRAY}" stroke-width="2" stroke-dasharray="6 5" d="M{X(x1):.1f} {Y(y1):.1f} L{X(x2):.1f} {Y(y2):.1f}"/>'
         elif k == "seg":
             _, x1, y1, x2, y2, col, e1, e2 = it
             b += f'<path fill="none" stroke="{col}" stroke-width="4" stroke-linecap="round" d="M{X(x1):.1f} {Y(y1):.1f} L{X(x2):.1f} {Y(y2):.1f}"/>'

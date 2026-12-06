@@ -1,0 +1,43 @@
+/* Ortak temel tema. @AD@ yer tutucuları tema.py değerleriyle doldurulur (tema.base_css). */
+section { background: @BG@; color: @DARK@; font-family: @FONT@; padding: 120px 128px; display: flex; flex-direction: column; gap: 34px; box-sizing: border-box; }
+section.dark { background: @DARK@; color: #FFFFFF; }
+section.bg2 { background: @BG2@; }
+section.div { background: @GARNET@; color: #FFFFFF; justify-content: center; gap: 28px; }
+section.cover { justify-content: center; gap: 28px; }
+h1 { font-family: @FONT_B@; font-weight: 400; font-size: 96px; line-height: 1.08; margin: 0; }
+h2 { font-family: @FONT_B@; font-weight: 400; font-size: 56px; line-height: 1.12; margin: 0; color: @DARK@; }
+h3 { font-family: @FONT_B@; font-weight: 400; font-size: 36px; line-height: 1.2; margin: 0; color: @DARK@; }
+p { font-size: 32px; line-height: 1.42; margin: 0; }
+b { font-family: @FONT_B@; font-weight: 400; }
+li { font-size: 32px; line-height: 1.42; }
+.head { display: flex; flex-direction: column; gap: 10px; border-bottom: 4px solid @GOLD@; padding-bottom: 18px; }
+.kicker { font-family: @FONT_B@; font-weight: 400; font-size: 26px; letter-spacing: 0.06em; color: @GARNET@; }
+.kicker.l { color: @GOLD@; }
+.dark .head .kicker { color: @GOLD@; }
+.dark h2, .dark h3 { color: #FFFFFF; }
+.lead { font-size: 38px; line-height: 1.35; }
+.sub { color: @SUB@; }
+.small { font-size: 27px; line-height: 1.4; }
+.tag { font-family: @FONT_B@; font-weight: 400; font-size: 26px; background: @GOLD@; color: @DARK@; border-radius: 999px; padding: 8px 26px; align-self: flex-start; }
+.tag.ghost { background: transparent; border: 2px solid @GOLD@; color: #FFFFFF; }
+/* kart: ince kenar + 10 px sol şerit (ayrı div) */
+.card { background: @CARD@; border-radius: 18px; border: 2px solid @LINE@; display: flex; overflow: hidden; }
+.strip { width: 10px; background: @BLUE@; flex-shrink: 0; }
+.strip.g { background: @GARNET@; }
+.strip.y { background: @GOLD@; }
+.cb { padding: 28px 32px; display: flex; flex-direction: column; gap: 12px; flex: 1; align-items: flex-start; }
+.dark .card h3, .dark .card p { color: @DARK@; }
+.hint { background: @BG2@; border-radius: 18px; padding: 22px 30px; }
+.bg2 .hint { background: #FFFFFF; }
+.mrow { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+/* formüllü tablo (div ızgarası) */
+.mt { display: grid; }
+.mt .th { background: @DARK@; padding: 14px 22px; display: flex; align-items: center; }
+.mt .th p { color: #FFFFFF; font-size: 27px; font-family: @FONT_B@; }
+.mt .td { background: @CARD@; padding: 12px 22px; border-bottom: 2px solid @LINE@; display: flex; align-items: center; }
+.mt .td p { font-size: 30px; }
+/* soru: solda soru, altın ayıraç, sağda başlıksız boş çözüm alanı */
+.qsplit { display: flex; flex: 1; }
+.qleft { width: 780px; display: flex; flex-direction: column; gap: 22px; padding-right: 44px; border-right: 3px solid @GOLD@; align-items: flex-start; }
+.qright { flex: 1; }
+.figure { display: flex; justify-content: center; }

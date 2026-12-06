@@ -1,4 +1,4 @@
-"""Önizleme ve taşma kontrolü.
+"""Önizleme ve taşma kontrolü (ortak; iki beceri de kullanır).
 
 python3 preview.py <project_klasörü> <çıktı_klasörü> [slayt_id ...]
 
@@ -23,14 +23,18 @@ deck = json.load(open(os.path.join(proj, "deck.json")))
 css = open(os.path.join(proj, "deck.css")).read()
 ids = [i for i in deck["order"] if not only or i in only]
 body = "".join(open(f"{proj}/slides/{i}.html").read().replace("<aside>", '<aside style="display:none">') for i in ids)
-html = f"""<html><head><meta charset="utf-8"><style>*{{margin:0;padding:0}} body{{background:#888}}
+HERE = os.path.dirname(os.path.abspath(__file__))
+FACES = (f"@font-face{{font-family:'DejaVu Sans';src:url('file://{HERE}/fonts/DejaVuSans.woff')}}"
+         f"@font-face{{font-family:'DejaVu Sans Bold';src:url('file://{HERE}/fonts/DejaVuSans-Bold.woff')}}")
+html = f"""<html><head><meta charset="utf-8"><style>{FACES}*{{margin:0;padding:0}} body{{background:#888}}
 section{{width:1920px;height:1080px;position:relative;overflow:hidden;margin-bottom:20px}}
 {css}</style></head><body>{body}</body></html>"""
 hp = os.path.join(outdir, "_preview.html")
 open(hp, "w").write(html)
 
 with sync_playwright() as p:
-    b = p.chromium.launch()
+    exe = os.environ.get("CHROMIUM") or next(iter(glob.glob("/opt/pw-browsers/chromium-*/chrome-linux*/chrome")), None)
+    b = p.chromium.launch(executable_path=exe) if exe else p.chromium.launch()
     pg = b.new_page(viewport={"width": 1920, "height": 1080}, device_scale_factor=0.5)
     pg.goto("file://" + os.path.abspath(hp))
     pg.wait_for_timeout(500)
