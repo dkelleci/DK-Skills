@@ -27,8 +27,9 @@ section h2 { margin-bottom: 32px; }
 .qhead .kicker { font-size: 34px; }
 .kav { font-size: 27px; color: @DARK@; }
 .qcols { display: flex; flex-direction: row; flex: 1; }
-.qcols .qtext { width: 780px; padding-right: 44px; border-right: 3px solid @GOLD@; }
-.qcols .qtext.genis { width: 1020px; }
+/* ayıraç sorunun en geniş satırının 44 px sağında; soru alanı en az 520, en çok 780 px (çizimli soruda 1020) */
+.qcols .qtext { width: fit-content; min-width: 520px; max-width: 780px; flex: 0 0 auto; padding-right: 44px; border-right: 3px solid @GOLD@; }
+.qcols .qtext.genis { max-width: 1020px; }
 .qwide { display: flex; flex-direction: column; flex: 1; }
 .qwide .qtext { padding-bottom: 28px; border-bottom: 3px solid @GOLD@; }
 .qtext { display: flex; flex-direction: column; gap: 16px; align-items: flex-start; }

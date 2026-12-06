@@ -36,8 +36,10 @@ li { font-size: 32px; line-height: 1.42; }
 .mt .th p { color: #FFFFFF; font-size: 27px; font-family: @FONT_B@; }
 .mt .td { background: @CARD@; padding: 12px 22px; border-bottom: 2px solid @LINE@; display: flex; align-items: center; }
 .mt .td p { font-size: 30px; }
-/* soru: solda soru, altın ayıraç, sağda başlıksız boş çözüm alanı */
+/* soru: solda soru, altın ayıraç, sağda başlıksız boş çözüm alanı.
+   Ayıraç sorunun en geniş satırının 44 px sağında; soru alanı en az 520, en çok 780 px (çizimli soruda 1020). */
 .qsplit { display: flex; flex: 1; }
-.qleft { width: 780px; display: flex; flex-direction: column; gap: 22px; padding-right: 44px; border-right: 3px solid @GOLD@; align-items: flex-start; }
+.qleft { width: fit-content; min-width: 520px; max-width: 780px; flex: 0 0 auto; display: flex; flex-direction: column; gap: 22px; padding-right: 44px; border-right: 3px solid @GOLD@; align-items: flex-start; }
+.qleft.genis { max-width: 1020px; }
 .qright { flex: 1; }
 .figure { display: flex; justify-content: center; }

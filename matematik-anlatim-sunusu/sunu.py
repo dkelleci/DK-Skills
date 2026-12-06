@@ -81,10 +81,11 @@ class Deste:
         self.add(sid, zemin, head(ust, baslik) + body, notes)
 
     def soru(self, sid, baslik, body, notes=""):
-        """Solda soru (780 px), altın dikey ayıraç, sağda başlıksız boş çözüm alanı; düzey etiketi yok."""
+        """Solda soru, altın dikey ayıraç (sorunun en geniş satırının 44 px sağında; alan 520–780 px,
+        body içinde <div class="qfig"> varsa en çok 1020 px), sağda başlıksız boş çözüm alanı; düzey etiketi yok."""
         self.qn += 1
         self.add(sid, "", head(f"SORU {self.qn}", baslik) +
-                 f'<div class="qsplit"><div class="qleft">{body}</div><div class="qright"></div></div>',
+                 f'<div class="qsplit"><div class="qleft{" genis" if "qfig" in body else ""}">{body}</div><div class="qright"></div></div>',
                  notes or "Çözüm, Çözümler bölümünde.")
 
     def cozum(self, sid, items, notes=""):
