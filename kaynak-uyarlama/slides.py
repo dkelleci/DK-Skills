@@ -153,7 +153,8 @@ class Deck:
         head = f'<div class="qhead"><p class="kicker">SORU {self.qn}</p><p class="kav">{kavram}</p></div>'
         wk = '<div class="work"></div>'
         lay = "qwide" if wide else "qcols"
-        self.add(sid, "light question", f'{head}\n<div class="{lay}"><div class="qtext">{body}</div>{wk}</div>', notes)
+        qt = "qtext genis" if (not wide and "qfig" in body) else "qtext"  # yanında çizim olan soru metni daha geniş
+        self.add(sid, "light question", f'{head}\n<div class="{lay}"><div class="{qt}">{body}</div>{wk}</div>', notes)
 
     def summary(self, items):
         """items: [(başlık, metin)] — 4 kart."""
