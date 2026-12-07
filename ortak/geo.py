@@ -55,6 +55,35 @@ def lerp(A, B, t):
     return (A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t)
 
 
+def _seg_in_rect(P, Q, x0, y0, x1, y1):
+    """PQ doğru parçasının [x0,x1]×[y0,y1] dikdörtgeni içinde kalan uzunluğu (Liang–Barsky)."""
+    dx, dy = Q[0] - P[0], Q[1] - P[1]
+    t0, t1 = 0.0, 1.0
+    for p, q in ((-dx, P[0] - x0), (dx, x1 - P[0]), (-dy, P[1] - y0), (dy, y1 - P[1])):
+        if abs(p) < 1e-12:
+            if q < 0:
+                return 0.0
+        else:
+            r = q / p
+            if p < 0:
+                t0 = max(t0, r)
+            else:
+                t1 = min(t1, r)
+            if t0 > t1:
+                return 0.0
+    return (t1 - t0) * math.hypot(dx, dy)
+
+
+def _ov(a, b):
+    w = min(a[2], b[2]) - max(a[0], b[0])
+    h = min(a[3], b[3]) - max(a[1], b[1])
+    return w * h if w > 0 and h > 0 else 0.0
+
+
+def _arcpts(C, r, a0, a1, n=12):
+    return [pol(C, r, a0 + (a1 - a0) * i / n) for i in range(n + 1)]
+
+
 def _lrad(t, r, px, lr):
     if lr is not None:
         return lr
@@ -169,18 +198,7 @@ class Geo:
                 k = min((fit[0] - 2 * self.pad) / max(bw, 1), (fit[1] - 2 * self.pad) / max(bh, 1))
                 self.u *= k
         u, pad = self.u, self.pad
-        cen = (sum(p[0] for p in self.P.values()) / max(len(self.P), 1),
-               sum(p[1] for p in self.P.values()) / max(len(self.P), 1))
-        # nokta etiketlerinin yerleri
-        plabs = []
-        for k, d in self.ops:
-            if k == "plab":
-                name, pos, dd, tex = d
-                P = self.P[name]
-                if pos is None:
-                    pos = direc(cen, P) if math.dist(cen, P) > 1e-6 else 90
-                lx, ly = pol(P, dd / u, pos)
-                plabs.append((tex or r"\mathrm{%s}" % name, lx, ly))
+        plabs, angpos = self._place(u)
         boxes = []
         for tex, x, y in plabs:
             boxes.append((tex, x, y, 0, 0, self.lpx))
@@ -193,16 +211,11 @@ class Geo:
             w, h = r["w"] * px * SC / 10 / u, r["h"] * px * SC / 10 / u
             xs += [x + dx / u - w / 2, x + dx / u + w / 2]
             ys += [y - dy / u - h / 2, y - dy / u + h / 2]
-        for k, d in self.ops:
+        for i, (k, d) in enumerate(self.ops):
             if k == "ang" and d[3]:
-                V, A, B, t, r, col, right, fill, lr, n, tcol, lpx = d
-                a0, a1 = direc(V, A), direc(V, B)
-                if a1 < a0:
-                    a1 += 360
-                m = (a0 + a1) / 2
+                t, lpx = d[3], d[11]
                 px = lpx or self.lpx
-                rr = _lrad(t, r, px, lr) / u
-                Pm = pol(V, rr, m)
+                Pm = angpos[i]
                 rd = render(t)
                 w, h = rd["w"] * px * SC / 10 / u, rd["h"] * px * SC / 10 / u
                 xs += [Pm[0] - w / 2, Pm[0] + w / 2]
@@ -218,7 +231,7 @@ class Geo:
         S = lambda P: f"{X(P[0]):.1f} {Y(P[1]):.1f}"
         b = ""
         late = ""
-        for k, d in self.ops:
+        for i, (k, d) in enumerate(self.ops):
             if k == "poly":
                 Q, fill, stroke, w, op = d
                 st = f' stroke="{stroke}" stroke-width="{w}" stroke-linejoin="round"' if stroke else ""
@@ -246,17 +259,15 @@ class Geo:
                     P2 = (P1[0] + P3[0] - V[0], P1[1] + P3[1] - V[1])
                     b += f'<path fill="none" stroke="{col}" stroke-width="2.5" d="M{S(P1)} L{S(P2)} L{S(P3)}"/>'
                 else:
-                    for i in range(n):
-                        rr = (r + 7 * i) / u
+                    for j in range(n):
+                        rr = (r + 7 * j) / u
                         P0, P1 = pol(V, rr, a0), pol(V, rr, a1)
                         lg = 1 if a1 - a0 > 180 else 0
-                        if fill and i == 0:
+                        if fill and j == 0:
                             b += (f'<path fill="{fill}" stroke="none" d="M{S(V)} L{S(P0)} A{rr*u:.1f} {rr*u:.1f} 0 {lg} 0 {S(P1)}Z"/>')
                         b += (f'<path fill="none" stroke="{col}" stroke-width="2.5" d="M{S(P0)} A{rr*u:.1f} {rr*u:.1f} 0 {lg} 0 {S(P1)}"/>')
                 if t:
-                    m = (a0 + a1) / 2
-                    rr = _lrad(t, r, lpx or self.lpx, lr) / u
-                    Pm = pol(V, rr, m)
+                    Pm = angpos[i]
                     late += self._lab(t, X(Pm[0]), Y(Pm[1]), lpx or self.lpx, tcol or col)
             elif k == "line":
                 A, B, col, w, dash, arr = d
@@ -301,6 +312,122 @@ class Geo:
             late += self._lab(tex, X(x) + dx, Y(y) + dy, px, col)
         return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
                 f'aria-label="{aria}" style="width:{W}px;height:{H}px;flex-shrink:0">' + b + late + "</svg>")
+
+    def _labsize(self, tex, px):
+        rd = render(tex)
+        return rd["w"] * px * SC / 10, rd["h"] * px * SC / 10
+
+    def _place(self, u):
+        """Nokta ve açı etiketlerini çizgilerle ve birbirleriyle çakışmayacak yerlere koyar (dünya koordinatı)."""
+        segs = []
+        for k, d in self.ops:
+            if k == "line":
+                segs.append((d[0], d[1]))
+            elif k == "poly" and d[2]:
+                Q = d[0]
+                segs += list(zip(Q, Q[1:] + Q[:1]))
+            elif k in ("circ",) and d[3] and d[3] != "none":
+                pts = _arcpts(d[0], d[1], 0, 360, 24)
+                segs += list(zip(pts, pts[1:]))
+            elif k == "arcw" and d[4]:
+                pts = _arcpts(d[0], d[1], d[2], d[3])
+                segs += list(zip(pts, pts[1:]))
+            elif k == "ang":
+                V, A, B, t, r, col, right, fill, lr, n, tcol, lpx = d
+                a0, a1 = direc(V, A), direc(V, B)
+                if a1 < a0:
+                    a1 += 360
+                for i in range(n):
+                    pts = _arcpts(V, (r + 7 * i) / u, a0, a1, 8)
+                    segs += list(zip(pts, pts[1:]))
+            elif k == "tick":
+                A, B, n, col = d
+                M_ = lerp(A, B, 0.5)
+                g = direc(A, B)
+                segs.append((pol(M_, 12 / u, g + 90), pol(M_, 12 / u, g - 90)))
+            elif k == "par":
+                A, B, n, col, t = d
+                M_ = lerp(A, B, t)
+                segs.append((pol(M_, 12 / u, direc(A, B)), pol(M_, 12 / u, direc(A, B) + 180)))
+        segs = [((P[0] * u, P[1] * u), (Q[0] * u, Q[1] * u)) for P, Q in segs]
+        dots = [(d[0][0] * u, d[0][1] * u) for k, d in self.ops if k == "dot"]
+        boxes = []
+        for tex, x, y, dx, dy, px, col in self.labs:
+            w, h = self._labsize(tex, px)
+            cx, cy = x * u + dx, y * u - dy
+            boxes.append((cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2))
+
+        def score(cx, cy, w, h, pen):
+            m = 4
+            x0, y0, x1, y1 = cx - w / 2 - m, cy - h / 2 - m, cx + w / 2 + m, cy + h / 2 + m
+            sc = pen
+            for P, Q in segs:
+                sc += 3 * _seg_in_rect(P, Q, x0, y0, x1, y1)
+            for D in dots:
+                if x0 - 5 < D[0] < x1 + 5 and y0 - 5 < D[1] < y1 + 5:
+                    sc += 60
+            bx = (x0, y0, x1, y1)
+            for b in boxes:
+                sc += _ov(bx, b) * 0.8
+            return sc
+
+        cen = (sum(p[0] for p in self.P.values()) / max(len(self.P), 1),
+               sum(p[1] for p in self.P.values()) / max(len(self.P), 1))
+        plabs = []
+        for k, d in self.ops:
+            if k != "plab":
+                continue
+            name, pos, dd, tex = d
+            P = self.P[name]
+            tex = tex or r"\mathrm{%s}" % name
+            if pos is None:
+                pos = direc(cen, P) if math.dist(cen, P) > 1e-6 else 90
+            w, h = self._labsize(tex, self.lpx)
+            best = None
+            for kk in (0, 20, -20, 40, -40, 60, -60, 90, -90, 120, -120, 150, -150, 180):
+                for f in (1.0, 1.35):
+                    r = dd * f + (0 if f == 1 else 4)
+                    cx, cy = P[0] * u + r * math.cos(math.radians(pos + kk)), P[1] * u + r * math.sin(math.radians(pos + kk))
+                    sc = score(cx, cy, w, h, abs(kk) * 0.12 + (6 if f > 1 else 0))
+                    if best is None or sc < best[0]:
+                        best = (sc, cx, cy)
+            _, cx, cy = best
+            boxes.append((cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2))
+            plabs.append((tex, cx / u, cy / u))
+        verts = list({d[0] for k, d in self.ops if k == "ang"} | set(self.P.values()))
+        angpos = {}
+        for i, (k, d) in enumerate(self.ops):
+            if k != "ang" or not d[3]:
+                continue
+            V, A, B, t, r, col, right, fill, lr, n, tcol, lpx = d
+            px = lpx or self.lpx
+            a0, a1 = direc(V, A), direc(V, B)
+            if a1 < a0:
+                a1 += 360
+            m = (a0 + a1) / 2
+            span = a1 - a0
+            rr0 = _lrad(t, r, px, lr)
+            w, h = self._labsize(t, px)
+            best = None
+            for dr in (0, 6, 12, 20, 30):
+                for da in (0, 6, -6, 12, -12):
+                    if abs(da) > span / 2 - 2 and da != 0:
+                        continue
+                    rr = rr0 + dr
+                    cx, cy = V[0] * u + rr * math.cos(math.radians(m + da)), V[1] * u + rr * math.sin(math.radians(m + da))
+                    pen = dr * 0.6 + abs(da) * 0.6
+                    # etiket kendi köşesine, başka bir köşeden daha yakın kalmalı
+                    own = math.hypot(cx - V[0] * u, cy - V[1] * u)
+                    for W_ in verts:
+                        if W_ != V and math.hypot(cx - W_[0] * u, cy - W_[1] * u) < own:
+                            pen += 80
+                    sc = score(cx, cy, w, h, pen)
+                    if best is None or sc < best[0]:
+                        best = (sc, cx, cy)
+            _, cx, cy = best
+            boxes.append((cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2))
+            angpos[i] = (cx / u, cy / u)
+        return plabs, angpos
 
     def _lab(self, tex, cx, cy, px, col):
         return texsvg.lab(tex, cx, cy, px, col)
