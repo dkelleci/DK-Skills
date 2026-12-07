@@ -1,0 +1,312 @@
+"""Düzlem geometrisi çizimleri: nokta, doğru parçası, ışın, doğru, açı yayı, eşit uzunluk ve
+paralellik işaretleri, dolgulu çokgen (etiketler LaTeX yolları).
+
+Kullanım:
+    g = Geo(u=70)                       # u: birim başına piksel
+    g.p("A", 0, 3); g.p("B", -2, 0); g.p("C", 3, 0)
+    g.seg("A", "B"); g.seg("B", "C"); g.seg("C", "A")
+    g.ang("B", "C", "A", "70^\\circ")  # B köşesinde BC'den BA'ya (saat yönünün tersine) yay
+    g.tick("A", "B", 2)
+    s = g.svg("ABC üçgeni")
+
+Dünya koordinatları y yukarı. Çizim, nokta ve etiketleri saracak biçimde otomatik kırpılır.
+Yardımcılar: pol(P, uzunluk, derece) kutupsal nokta, inter(P1, d1, P2, d2) iki ışının kesişimi,
+angle_at(V, A, B) V köşesindeki açının ölçüsü (derece, 0–180), refl(P, A, B) AB doğrusuna göre yansıma.
+"""
+import math
+from texsvg import render, paths
+from tema import DARK, BLUE, GARNET, GOLD2, GRAY  # noqa: F401
+import texsvg
+
+SC = texsvg.SCALE
+
+
+def pol(P, r, deg):
+    a = math.radians(deg)
+    return (P[0] + r * math.cos(a), P[1] + r * math.sin(a))
+
+
+def inter(P1, d1, P2, d2):
+    """P1'den d1 derece ve P2'den d2 derece doğrultusundaki doğruların kesişimi."""
+    a1, a2 = math.radians(d1), math.radians(d2)
+    u1, u2 = (math.cos(a1), math.sin(a1)), (math.cos(a2), math.sin(a2))
+    den = u1[0] * u2[1] - u1[1] * u2[0]
+    t = ((P2[0] - P1[0]) * u2[1] - (P2[1] - P1[1]) * u2[0]) / den
+    return (P1[0] + t * u1[0], P1[1] + t * u1[1])
+
+
+def direc(A, B):
+    return math.degrees(math.atan2(B[1] - A[1], B[0] - A[0]))
+
+
+def angle_at(V, A, B):
+    a = abs(direc(V, A) - direc(V, B)) % 360
+    return 360 - a if a > 180 else a
+
+
+def refl(P, A, B):
+    dx, dy = B[0] - A[0], B[1] - A[1]
+    t = ((P[0] - A[0]) * dx + (P[1] - A[1]) * dy) / (dx * dx + dy * dy)
+    F = (A[0] + t * dx, A[1] + t * dy)
+    return (2 * F[0] - P[0], 2 * F[1] - P[1])
+
+
+def lerp(A, B, t):
+    return (A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t)
+
+
+def _lrad(t, r, px, lr):
+    if lr is not None:
+        return lr
+    rd = render(t)
+    w, h = rd["w"] * px * SC / 10, rd["h"] * px * SC / 10
+    return r + 6 + 0.42 * math.hypot(w, h)
+
+
+class Geo:
+    def __init__(self, u=70, pad=14, lpx=26, sw=3.5):
+        self.u, self.pad, self.lpx, self.sw = u, pad, lpx, sw
+        self.P = {}
+        self.ops = []          # (tür, veri) — çizim sırası
+        self.ext = []          # sınır kutusu için dünya noktaları
+        self.labs = []         # (tex, dünya x, dünya y, piksel dx, dy, px, renk)
+
+    # ---- noktalar
+    def _q(self, a):
+        return self.P[a] if isinstance(a, str) else a
+
+    def p(self, name, x, y=None, pos=None, show=True, dot=False, d=26, tex=None):
+        """Nokta ekle. pos: etiketin noktaya göre yönü (derece); None ise ağırlık merkezinden uzağa."""
+        if y is None:
+            x, y = x
+        self.P[name] = (x, y)
+        self.ext.append((x, y))
+        if show:
+            self.ops.append(("plab", (name, pos, d, tex)))
+        if dot:
+            self.ops.append(("dot", ((x, y), DARK)))
+        return (x, y)
+
+    # ---- çizgiler
+    def seg(self, a, b, col=DARK, w=None, dash=None):
+        A, B = self._q(a), self._q(b)
+        self.ext += [A, B]
+        self.ops.append(("line", (A, B, col, w or self.sw, dash, None)))
+
+    def ray(self, a, b, ext=0.9, col=DARK, w=None, arrow=True, dash=None):
+        """a'dan b'ye ışın; b'nin ext birim ötesine uzar, ucunda ok."""
+        A, B = self._q(a), self._q(b)
+        L = math.dist(A, B)
+        E = lerp(A, B, (L + ext) / L)
+        self.ext += [A, E]
+        self.ops.append(("line", (A, E, col, w or self.sw, dash, "end" if arrow else None)))
+        return E
+
+    def line(self, a, b, e1=0.8, e2=0.8, col=DARK, w=None, dash=None, arrows=False):
+        A, B = self._q(a), self._q(b)
+        L = math.dist(A, B)
+        S, E = lerp(A, B, -e1 / L), lerp(A, B, (L + e2) / L)
+        self.ext += [S, E]
+        self.ops.append(("line", (S, E, col, w or self.sw, dash, "both" if arrows else None)))
+        return S, E
+
+    def poly(self, pts, fill, stroke=None, w=None, op=1.0):
+        Q = [self._q(a) for a in pts]
+        self.ext += Q
+        self.ops.append(("poly", (Q, fill, stroke, w or self.sw, op)))
+
+    def circle(self, c, r, fill="none", stroke=DARK, w=None):
+        C = self._q(c)
+        self.ext += [(C[0] - r, C[1] - r), (C[0] + r, C[1] + r)]
+        self.ops.append(("circ", (C, r, fill, stroke, w or self.sw)))
+
+    def arc(self, c, r, a0, a1, col=DARK, w=None, fill=None):
+        """Merkez c, yarıçap r (birim), a0'dan a1'e (derece, saat yönünün tersine) yay; fill verilirse daire dilimi."""
+        C = self._q(c)
+        for t in range(0, 11):
+            self.ext.append(pol(C, r, a0 + (a1 - a0) * t / 10))
+        self.ops.append(("arcw", (C, r, a0, a1, col, w or self.sw, fill)))
+
+    def dot(self, a, col=DARK):
+        self.ops.append(("dot", (self._q(a), col)))
+
+    # ---- işaretler
+    def ang(self, v, a, b, t=None, r=34, col=GARNET, right=False, fill=None, lr=None, n=1, tcol=None, lpx=None,
+            big=False):
+        """v köşesindeki açı yayı (va ile vb arasındaki küçük açı; big=True ise saat yönünün tersine va'dan vb'ye,
+        180°'den büyük olabilir); t etiketi açıortay doğrultusunda."""
+        V, A, B = self._q(v), self._q(a), self._q(b)
+        if not big and (direc(V, B) - direc(V, A)) % 360 > 180:
+            A, B = B, A
+        self.ops.append(("ang", (V, A, B, t, r, col, right, fill, lr, n, tcol, lpx)))
+        if t:
+            a0, a1 = direc(V, A), direc(V, B)
+            if a1 < a0:
+                a1 += 360
+            m = math.radians((a0 + a1) / 2)
+            rr = _lrad(t, r, lpx or self.lpx, lr) / self.u
+            self.ext.append((V[0] + rr * math.cos(m), V[1] + rr * math.sin(m)))
+
+    def tick(self, a, b, n=1, col=DARK):
+        self.ops.append(("tick", (self._q(a), self._q(b), n, col)))
+
+    def par(self, a, b, n=1, col=DARK, t=0.5):
+        self.ops.append(("par", (self._q(a), self._q(b), n, col, t)))
+
+    def txt(self, x, y, tex, px=None, col=DARK, dx=0, dy=0):
+        if not isinstance(x, (int, float)):
+            dx, dy = y if isinstance(y, tuple) else (0, 0)
+            x, y = self._q(x)
+        self.labs.append((tex, x, y, dx, dy, px or self.lpx, col))
+        self.ext.append((x, y))
+
+    # ---- çıktı
+    def svg(self, aria="Geometrik şekil", W=None, H=None, fit=None):
+        """fit=(en, boy): birim ölçeği şekil bu kutuya sığacak biçimde seçilir (etiketler sabit boyutlu)."""
+        if fit:
+            for _ in range(4):
+                bw, bh = self._bbox_px()
+                k = min((fit[0] - 2 * self.pad) / max(bw, 1), (fit[1] - 2 * self.pad) / max(bh, 1))
+                self.u *= k
+        u, pad = self.u, self.pad
+        cen = (sum(p[0] for p in self.P.values()) / max(len(self.P), 1),
+               sum(p[1] for p in self.P.values()) / max(len(self.P), 1))
+        # nokta etiketlerinin yerleri
+        plabs = []
+        for k, d in self.ops:
+            if k == "plab":
+                name, pos, dd, tex = d
+                P = self.P[name]
+                if pos is None:
+                    pos = direc(cen, P) if math.dist(cen, P) > 1e-6 else 90
+                lx, ly = pol(P, dd / u, pos)
+                plabs.append((tex or r"\mathrm{%s}" % name, lx, ly))
+        boxes = []
+        for tex, x, y in plabs:
+            boxes.append((tex, x, y, 0, 0, self.lpx))
+        for tex, x, y, dx, dy, px, col in self.labs:
+            boxes.append((tex, x, y, dx, dy, px))
+        xs = [p[0] for p in self.ext]
+        ys = [p[1] for p in self.ext]
+        for tex, x, y, dx, dy, px in boxes:
+            r = render(tex)
+            w, h = r["w"] * px * SC / 10 / u, r["h"] * px * SC / 10 / u
+            xs += [x + dx / u - w / 2, x + dx / u + w / 2]
+            ys += [y - dy / u - h / 2, y - dy / u + h / 2]
+        for k, d in self.ops:
+            if k == "ang" and d[3]:
+                V, A, B, t, r, col, right, fill, lr, n, tcol, lpx = d
+                a0, a1 = direc(V, A), direc(V, B)
+                if a1 < a0:
+                    a1 += 360
+                m = (a0 + a1) / 2
+                px = lpx or self.lpx
+                rr = _lrad(t, r, px, lr) / u
+                Pm = pol(V, rr, m)
+                rd = render(t)
+                w, h = rd["w"] * px * SC / 10 / u, rd["h"] * px * SC / 10 / u
+                xs += [Pm[0] - w / 2, Pm[0] + w / 2]
+                ys += [Pm[1] - h / 2, Pm[1] + h / 2]
+        xmin, xmax, ymin, ymax = min(xs), max(xs), min(ys), max(ys)
+        Wd = round((xmax - xmin) * u + 2 * pad)
+        Hd = round((ymax - ymin) * u + 2 * pad)
+        ox = pad if W is None else (W - (xmax - xmin) * u) / 2
+        oy = pad if H is None else (H - (ymax - ymin) * u) / 2
+        W, H = W or Wd, H or Hd
+        X = lambda x: ox + (x - xmin) * u
+        Y = lambda y: oy + (ymax - y) * u
+        S = lambda P: f"{X(P[0]):.1f} {Y(P[1]):.1f}"
+        b = ""
+        late = ""
+        for k, d in self.ops:
+            if k == "poly":
+                Q, fill, stroke, w, op = d
+                st = f' stroke="{stroke}" stroke-width="{w}" stroke-linejoin="round"' if stroke else ""
+                o = f' fill-opacity="{op}"' if op < 1 else ""
+                b += f'<path fill="{fill}"{o}{st} d="M' + " L".join(S(q) for q in Q) + 'Z"/>'
+            elif k == "circ":
+                C, r, fill, stroke, w = d
+                b += f'<circle cx="{X(C[0]):.1f}" cy="{Y(C[1]):.1f}" r="{r*u:.1f}" fill="{fill}" stroke="{stroke}" stroke-width="{w}"/>'
+            elif k == "arcw":
+                C, r, a0, a1, col, w, fill = d
+                P0, P1 = pol(C, r, a0), pol(C, r, a1)
+                lg = 1 if (a1 - a0) % 360 > 180 else 0
+                if fill:
+                    b += (f'<path fill="{fill}" stroke="none" d="M{S(C)} L{S(P0)} A{r*u:.1f} {r*u:.1f} 0 {lg} 0 {S(P1)}Z"/>')
+                if col:
+                    b += (f'<path fill="none" stroke="{col}" stroke-width="{w}" d="M{S(P0)} A{r*u:.1f} {r*u:.1f} 0 {lg} 0 {S(P1)}"/>')
+            elif k == "ang":
+                V, A, B, t, r, col, right, fill, lr, n, tcol, lpx = d
+                a0, a1 = direc(V, A), direc(V, B)
+                if a1 < a0:
+                    a1 += 360
+                if right:
+                    s = 18 / u
+                    P1, P3 = pol(V, s, a0), pol(V, s, a1)
+                    P2 = (P1[0] + P3[0] - V[0], P1[1] + P3[1] - V[1])
+                    b += f'<path fill="none" stroke="{col}" stroke-width="2.5" d="M{S(P1)} L{S(P2)} L{S(P3)}"/>'
+                else:
+                    for i in range(n):
+                        rr = (r + 7 * i) / u
+                        P0, P1 = pol(V, rr, a0), pol(V, rr, a1)
+                        lg = 1 if a1 - a0 > 180 else 0
+                        if fill and i == 0:
+                            b += (f'<path fill="{fill}" stroke="none" d="M{S(V)} L{S(P0)} A{rr*u:.1f} {rr*u:.1f} 0 {lg} 0 {S(P1)}Z"/>')
+                        b += (f'<path fill="none" stroke="{col}" stroke-width="2.5" d="M{S(P0)} A{rr*u:.1f} {rr*u:.1f} 0 {lg} 0 {S(P1)}"/>')
+                if t:
+                    m = (a0 + a1) / 2
+                    rr = _lrad(t, r, lpx or self.lpx, lr) / u
+                    Pm = pol(V, rr, m)
+                    late += self._lab(t, X(Pm[0]), Y(Pm[1]), lpx or self.lpx, tcol or col)
+            elif k == "line":
+                A, B, col, w, dash, arr = d
+                ds = f' stroke-dasharray="{dash}"' if dash else ""
+                A2, B2 = A, B
+                L = math.dist(A, B) * u
+                if arr in ("end", "both") and L > 20:
+                    B2 = lerp(A, B, (L - 14) / L)
+                if arr == "both" and L > 20:
+                    A2 = lerp(A, B, 14 / L)
+                b += f'<path fill="none" stroke="{col}" stroke-width="{w}" stroke-linecap="round"{ds} d="M{S(A2)} L{S(B2)}"/>'
+                for P0, P1 in ([(A, B)] if arr == "end" else [(A, B), (B, A)] if arr == "both" else []):
+                    g = direc(P0, P1)
+                    H1, H2 = pol(P1, 18 / u, g + 180 - 22), pol(P1, 18 / u, g + 180 + 22)
+                    b += f'<path fill="{col}" d="M{S(P1)} L{S(H1)} L{S(H2)}Z"/>'
+
+            elif k == "tick":
+                A, B, n, col = d
+                M = lerp(A, B, 0.5)
+                g = direc(A, B)
+                for i in range(n):
+                    off = (i - (n - 1) / 2) * 7 / u
+                    C = pol(M, off, g)
+                    P1, P2 = pol(C, 10 / u, g + 90), pol(C, 10 / u, g - 90)
+                    b += f'<path fill="none" stroke="{col}" stroke-width="2.5" d="M{S(P1)} L{S(P2)}"/>'
+            elif k == "par":
+                A, B, n, col, t = d
+                M = lerp(A, B, t)
+                g = direc(A, B)
+                for i in range(n):
+                    C = pol(M, (i - (n - 1) / 2) * 12 / u, g)
+                    P1, P2 = pol(C, -9 / u, g + 35), pol(C, -9 / u, g - 35)
+                    P1 = pol(C, 12 / u, g + 180 - 35)
+                    P2 = pol(C, 12 / u, g + 180 + 35)
+                    b += f'<path fill="none" stroke="{col}" stroke-width="2.5" d="M{S(P1)} L{S(C)} L{S(P2)}"/>'
+            elif k == "dot":
+                P, col = d
+                late += f'<circle cx="{X(P[0]):.1f}" cy="{Y(P[1]):.1f}" r="5.5" fill="{col}"/>'
+        for tex, x, y in plabs:
+            late += self._lab(tex, X(x), Y(y), self.lpx, DARK)
+        for tex, x, y, dx, dy, px, col in self.labs:
+            late += self._lab(tex, X(x) + dx, Y(y) + dy, px, col)
+        return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
+                f'aria-label="{aria}" style="width:{W}px;height:{H}px;flex-shrink:0">' + b + late + "</svg>")
+
+    def _lab(self, tex, cx, cy, px, col):
+        return texsvg.lab(tex, cx, cy, px, col)
+
+    def _bbox_px(self):
+        import re
+        out = self.svg()
+        W, H = map(float, re.search(r'width="([\d.]+)" height="([\d.]+)"', out).groups())
+        return W - 2 * self.pad, H - 2 * self.pad
