@@ -10,7 +10,7 @@
 | `deck.css` | Bu beceriye özgü düzen sınıfları; renk ve yazı tipleri `../ortak/` temasından gelir |
 | `ornek.py` | Küçük deneme destesi |
 
-Formül motoru, çizim araçları (`texsvg`, `numline`, `plane`, `figs`, `grafik`), önizleme (`preview.py`), tema ve yazı tipleri `../ortak/` klasöründedir; `slides.py` bu klasörü kendisi içe aktarma yoluna ekler.
+Formül motoru, çizim araçları (`texsvg`, `numline`, `plane`, `figs`, `grafik`), önizleme (`preview.py`), vektör PDF basımı (`vektor_pdf.py`), tema ve yazı tipleri `../ortak/` klasöründedir; `slides.py` bu klasörü kendisi içe aktarma yoluna ekler.
 
 ## Gereksinimler
 
@@ -23,6 +23,7 @@ git clone --depth 1 https://github.com/dkelleci/dk-skills
 cd dk-skills/kaynak-uyarlama
 python3 ornek.py /tmp/ornek/project          # deneme
 python3 ../ortak/preview.py /tmp/ornek/project /tmp/ornek/shots
+python3 ../ortak/vektor_pdf.py /tmp/ornek/project /tmp/ornek/ornek.pdf   # teslim PDF'i
 ```
 
 Gerçek bir sunu için bu klasördeki modülleri içe aktaran bir `build.py` yazılır:
@@ -46,5 +47,7 @@ d.write({"s0": ("Kapak ve dersin hedefi", "cover"), ...}, fonts=(regular_src, bo
 - Izgara sütunları sabit px'tir; `1fr` geniş SVG'lerle Slides'ta bozulur.
 - Form içeren tablolar `<table>` ile değil, `.ftable` div ızgarasıyla kurulur.
 - Soru alanı en çok 780 px (yanında çizim varsa 1020 px). Formül ve şekil satıra kırılamadığı için bunu aşan içerik altın ayracın üstüne biner: verilenler `G(...)` ile (dar sütunda `maxw=` sütun genişliği), şekiller `sigdir(fn, u, maxw)` ile yazılır (`SORU_W` = 736, `GENIS_W` = 976 içerik genişliği). `preview.py` taşanları "Ayıraca taşan sorular" diye listeler; liste boş olmalı.
+
+- Teslim PDF'i `../ortak/vektor_pdf.py` ile basılır: resim sayısı 0, yazı tipleri gömülü olmalı (betik denetler). Slides'ın kendi PDF dışa aktarması slaytları resim olarak kaydettiği için kullanılmaz.
 
 Yeni bir çizim türü gerektiğinde ilgili modüle eklenir ve bu depoya işlenir; böylece sonraki sunular hazır bulur.
