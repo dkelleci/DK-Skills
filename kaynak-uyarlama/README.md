@@ -6,7 +6,7 @@
 
 | Dosya | İş |
 |---|---|
-| `slides.py` | Deste ve slayt türleri: `Deck.cover`, `hedef`, `divider`, `concept`, `question`, `summary`, `write`; içerik yardımcıları `F`, `st`, `card`, `example`, `dtable`, `ptable`, `vtable`, `blank_line` |
+| `slides.py` | Deste ve slayt türleri: `Deck.cover`, `hedef`, `divider`, `concept`, `question`, `summary`, `write`; içerik yardımcıları `F`, `G` (soru alanına sığan verilenler bloğu), `st`, `card`, `example`, `dtable`, `ptable`, `vtable`, `blank_line`; `sigdir` (şekli alana sığana dek küçültür) |
 | `deck.css` | Bu beceriye özgü düzen sınıfları; renk ve yazı tipleri `../ortak/` temasından gelir |
 | `ornek.py` | Küçük deneme destesi |
 
@@ -45,5 +45,6 @@ d.write({"s0": ("Kapak ve dersin hedefi", "cover"), ...}, fonts=(regular_src, bo
 - Mutlak değer için `\lvert … \rvert` kullanılır.
 - Izgara sütunları sabit px'tir; `1fr` geniş SVG'lerle Slides'ta bozulur.
 - Form içeren tablolar `<table>` ile değil, `.ftable` div ızgarasıyla kurulur.
+- Soru alanı en çok 780 px (yanında çizim varsa 1020 px). Formül ve şekil satıra kırılamadığı için bunu aşan içerik altın ayracın üstüne biner: verilenler `G(...)` ile (dar sütunda `maxw=` sütun genişliği), şekiller `sigdir(fn, u, maxw)` ile yazılır (`SORU_W` = 736, `GENIS_W` = 976 içerik genişliği). `preview.py` taşanları "Ayıraca taşan sorular" diye listeler; liste boş olmalı.
 
 Yeni bir çizim türü gerektiğinde ilgili modüle eklenir ve bu depoya işlenir; böylece sonraki sunular hazır bulur.
