@@ -195,4 +195,9 @@ class Deck:
         }
         json.dump(deck, open(f"{self.out}/deck.json", "w"), ensure_ascii=False, indent=1)
         print(f"{len(order)} slayt, {self.qn} soru -> {self.out}")
+        try:
+            import geo
+            geo.rapor()
+        except ImportError:
+            pass
         return order
