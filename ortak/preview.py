@@ -6,6 +6,7 @@ python3 preview.py <project_klasörü> <çıktı_klasörü> [slayt_id ...]
 - 8'li temas sayfaları (sheetNN.png) oluşturur.
 - Görünen öğelerin alt sınırı 1000 px'i ya da sağ sınırı 1800 px'i aşan slaytları OVER ile işaretler.
 - 52 KB'ı aşan SVG'leri bildirir.
+- Soru alanından altın ayraca taşan içeriği (formül, şekil, metin) bildirir.
 """
 import glob
 import json
@@ -44,6 +45,18 @@ with sync_playwright() as p:
         if (q.width && q.height) { mb = Math.max(mb, q.bottom - r.top); mr = Math.max(mr, q.right - r.left); }});
       return [s.id, Math.round(mb), Math.round(mr)]; })""")
     over = [(sid, mb, mr) for sid, mb, mr in rep if mb > 1000 or mr > 1800]
+    # soru alanından altın ayraca taşan içerik (sağdaki dikey ayraç ya da geniş sorularda alttaki yatay ayraç)
+    ayrac = pg.evaluate("""() => { const out = [];
+      document.querySelectorAll('section').forEach(s => {
+        const q = s.querySelector('.qcols .qtext, .qwide .qtext, .qsplit .qleft'); if (!q) return;
+        const r = q.getBoundingClientRect(), cs = getComputedStyle(q);
+        const alt = !!q.closest('.qwide');
+        const lim = alt ? r.bottom - parseFloat(cs.paddingBottom) : r.right - parseFloat(cs.paddingRight);
+        let worst = 0;
+        q.querySelectorAll('p, svg, .stc, .figrow, .qfig, .ftable, .mt').forEach(e => {
+          const b = e.getBoundingClientRect(); worst = Math.max(worst, (alt ? b.bottom : b.right) - lim); });
+        if (worst > 0.5) out.push([s.id, Math.round(worst)]);
+      }); return out; }""")
     for sid in ids:
         pg.locator(f"section#{sid}").screenshot(path=os.path.join(outdir, f"{sid}.png"))
     b.close()
@@ -64,4 +77,5 @@ for f in glob.glob(os.path.join(proj, "slides", "*.html")):
 
 print(f"{len(ids)} slayt önizlendi; {len(range(0, len(ids), 8))} temas sayfası.")
 print("Taşan slaytlar:", over or "yok")
+print("Ayıraca taşan sorular (slayt, px):", ayrac or "yok")
 print("52 KB'ı aşan SVG:", big or "yok")

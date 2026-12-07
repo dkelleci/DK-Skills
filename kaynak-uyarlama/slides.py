@@ -20,6 +20,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "ortak"))
 import tema
 from texsvg import formula_svg
 from numline import numline
+from sigdir import satirla, sigdir, svg_w, SORU_W, GENIS_W  # noqa: F401
 
 NAVY, CREAM, ACC, BLUE = tema.DARK, tema.BG, tema.GARNET, tema.BLUE  # eski adlar (geriye uyum)
 
@@ -29,6 +30,12 @@ def F(tex, px=32, color=NAVY, label=None):
     """LaTeX formülü -> gömülü SVG (displaystyle)."""
     s, _, _ = formula_svg(tex, px, color, display=True, label=label or "formül")
     return s
+
+
+def G(*lines, px=32, maxw=SORU_W):
+    """Verilenler bloğu: formül satırları virgüllerinden bölünüp maxw'ye sığacak biçimde dizilir
+    (soru alanını aşıp altın ayıraca binmesin). Dar sütunda maxw o sütunun genişliği verilir."""
+    return '<div class="stc">' + "".join(F(t, px) for t in satirla(lines, px, maxw)) + "</div>"
 
 
 def NL(*a, **k):

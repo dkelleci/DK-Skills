@@ -18,6 +18,7 @@ from texsvg import F, lab
 from grafik import plot, pt, PI
 from numline import numline
 from plane import plane, ints
+from sigdir import satirla, sigdir, svg_w, SORU_W, GENIS_W  # noqa: F401
 
 M = F  # formül kısayolu: M(tex, px=32, renk=DARK)
 
