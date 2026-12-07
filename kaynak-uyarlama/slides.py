@@ -178,8 +178,10 @@ class Deck:
         for f in glob.glob(self.out + "/slides/*.html"):
             os.remove(f)
         for sid, html in self.slides:
-            open(f"{self.out}/slides/{sid}.html", "w").write(html)
-        open(self.out + "/deck.css", "w", encoding="utf-8").write(tema.base_css(os.path.join(HERE, "deck.css")))
+            with open(f"{self.out}/slides/{sid}.html", "w", encoding="utf-8") as f:
+                f.write(html)
+        with open(self.out + "/deck.css", "w", encoding="utf-8") as f:
+            f.write(tema.base_css(os.path.join(HERE, "deck.css")))
         order = [s for s, _ in self.slides]
         deck = {
             "v": 5,
@@ -193,7 +195,8 @@ class Deck:
             "faces": tema.faces(*fonts),
             "designSystems": [],
         }
-        json.dump(deck, open(f"{self.out}/deck.json", "w"), ensure_ascii=False, indent=1)
+        with open(f"{self.out}/deck.json", "w", encoding="utf-8") as f:
+            json.dump(deck, f, ensure_ascii=False, indent=1)
         print(f"{len(order)} slayt, {self.qn} soru -> {self.out}")
         try:
             import geo

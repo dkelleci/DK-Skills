@@ -7,7 +7,7 @@ import math
 from fractions import Fraction
 
 from tema import DARK, GRAY, GRID, GARNET, CURVES, CURVE_W
-from texsvg import lab
+from texsvg import lab, esc_attr
 
 PI = math.pi
 
@@ -53,6 +53,8 @@ def plot(funcs, xmin, xmax, ymin, ymax, W=900, H=420, xt=(), yt=(), asym=(), pts
                 y = f(x)
             except (ZeroDivisionError, ValueError, OverflowError):
                 y = None
+            if isinstance(y, complex):  # ör. x ** 0.5, x < 0
+                y = None
             if y is None or abs(y) > 1e3 or any(abs(x - a) < (xmax - xmin) / n * 0.6 for a in asym):
                 if len(cur) > 1:
                     segs.append(cur)
@@ -82,7 +84,7 @@ def plot(funcs, xmin, xmax, ymin, ymax, W=900, H=420, xt=(), yt=(), asym=(), pts
     for t, x, y, c in flabels:
         o.append(lab(t, X(x), Y(y), 26, c))
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
-            f'aria-label="{label}" style="width:{W}px;height:{H}px;flex-shrink:0">' + "".join(o) + "</svg>")
+            f'aria-label="{esc_attr(label)}" style="width:{W}px;height:{H}px;flex-shrink:0">' + "".join(o) + "</svg>")
 
 
 def pt(k, den=2):

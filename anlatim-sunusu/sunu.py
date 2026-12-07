@@ -7,7 +7,7 @@ Kullanım:
     d.kapak(...); d.bolum(...); d.anlatim(...); d.soru(...); d.cozumler(...); d.ozet(...)
     d.write(bolumler, fonts=(regular_src, bold_src))
 """
-import datetime, glob, json, os, sys
+import datetime, glob, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "ortak"))
@@ -27,9 +27,17 @@ def P(t, cls=""):
     return f'<p class="{cls}">{t}</p>' if cls else f"<p>{t}</p>"
 
 
+_HTML = re.compile(r"<[A-Za-z/!][^>]*>")
+
+
+def _html_mi(x):
+    """Dize bir HTML öğesiyle (<svg ...>, <p>, <div ...> vb.) mi başlıyor? "< 5" ya da "<5" düz metindir."""
+    return _HTML.match(x) is not None
+
+
 def R(*parts):
     """Satır: metin ve formülleri yan yana dizer."""
-    return '<div class="mrow">' + "".join(x if x.startswith("<") else P(x) for x in parts) + "</div>"
+    return '<div class="mrow">' + "".join(x if _html_mi(x) else P(x) for x in parts) + "</div>"
 
 
 def head(kicker, title):
@@ -50,9 +58,9 @@ def hint(inner):
 def TBL(heads, rows, cols):
     """Formül içerebilen tablo (div ızgarası). cols örn. "1fr 1fr 2fr"."""
     o = [f'<div class="mt" style="grid-template-columns:{cols}">']
-    o += [f'<div class="th">{h if h.startswith("<") else P(h)}</div>' for h in heads]
+    o += [f'<div class="th">{h if _html_mi(h) else P(h)}</div>' for h in heads]
     for r in rows:
-        o += [f'<div class="td">{(c if c.startswith("<") else P(c)) if c else ""}</div>' for c in r]
+        o += [f'<div class="td">{(c if _html_mi(c) else P(c)) if c else ""}</div>' for c in r]
     return "".join(o) + "</div>"
 
 
@@ -105,8 +113,10 @@ class Deste:
         for f in glob.glob(self.out + "/slides/*.html"):
             os.remove(f)
         for sid, h in self.slides:
-            open(f"{self.out}/slides/{sid}.html", "w", encoding="utf-8").write(h)
-        open(self.out + "/deck.css", "w", encoding="utf-8").write(tema.base_css(os.path.join(HERE, "deck.css")))
+            with open(f"{self.out}/slides/{sid}.html", "w", encoding="utf-8") as f:
+                f.write(h)
+        with open(self.out + "/deck.css", "w", encoding="utf-8") as f:
+            f.write(tema.base_css(os.path.join(HERE, "deck.css")))
         order = [s for s, _ in self.slides]
         deck = {"v": 5,
                 "createdOnFiles": {"v": 1, "at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")},
@@ -114,7 +124,8 @@ class Deste:
                 "title": self.title, "cover": "cover", "order": order,
                 "sections": {k: {"description": d, "start": s} for k, (d, s) in bolumler.items()},
                 "faces": tema.faces(*fonts), "designSystems": []}
-        json.dump(deck, open(f"{self.out}/deck.json", "w"), ensure_ascii=False, indent=1)
+        with open(f"{self.out}/deck.json", "w", encoding="utf-8") as f:
+            json.dump(deck, f, ensure_ascii=False, indent=1)
         print(f"{len(order)} slayt, {self.qn} soru -> {self.out}")
         try:
             import geo

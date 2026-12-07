@@ -74,7 +74,7 @@ def ints(a, b, skip0=True):
 
 
 def line_clip(m, n, xmin, xmax, ymin, ymax):
-    """y = m x + n doğrusunun pencere içindeki parçası"""
+    """y = m x + n doğrusunun pencere içindeki parçası; doğru pencereyi kesmiyorsa None."""
     pts = []
     for x in (xmin, xmax):
         y = m * x + n
@@ -86,6 +86,8 @@ def line_clip(m, n, xmin, xmax, ymin, ymax):
             if xmin < x < xmax:
                 pts.append((x, y))
     pts = sorted(set(pts))
+    if not pts:
+        return None  # doğru pencereyi kesmiyor
     return pts[0], pts[-1]
 
 
@@ -116,8 +118,8 @@ def abs_graph(m, n, c=0, sign=1, xmin=-5, xmax=5, ymin=-5, ymax=5, color=None, x
     f = lambda x: sign * abs(m * x + n) + c
     a = xmin if x_from is None else x_from
     b = xmax if x_to is None else x_to
-    x0 = -n / m
-    xs = [a] + ([x0] if a < x0 < b else []) + [b]
+    x0 = -n / m if m != 0 else None  # m = 0: sabit fonksiyon, kırılma noktası yok
+    xs = [a] + ([x0] if x0 is not None and a < x0 < b else []) + [b]
     items = []
     for p, q in zip(xs, xs[1:]):
         s = clip_seg(p, f(p), q, f(q), ymin, ymax)
@@ -127,6 +129,6 @@ def abs_graph(m, n, c=0, sign=1, xmin=-5, xmax=5, ymin=-5, ymax=5, color=None, x
         items.append(("pt", a, f(a), ends[0], color))
     if x_to is not None and ends[1] is not None and ymin <= f(b) <= ymax:
         items.append(("pt", b, f(b), ends[1], color))
-    if vertex_dot and a <= x0 <= b:
+    if vertex_dot and x0 is not None and a <= x0 <= b:
         items.append(("pt", x0, f(x0), True, color))
     return items
