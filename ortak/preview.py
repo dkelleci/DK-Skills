@@ -22,10 +22,15 @@ from playwright.sync_api import sync_playwright
 proj, outdir = sys.argv[1], sys.argv[2]
 only = sys.argv[3:]
 os.makedirs(outdir, exist_ok=True)
-deck = json.load(open(os.path.join(proj, "deck.json")))
-css = open(os.path.join(proj, "deck.css")).read()
+def _oku(yol):
+    with open(yol, encoding="utf-8") as f:
+        return f.read()
+
+
+deck = json.loads(_oku(os.path.join(proj, "deck.json")))
+css = _oku(os.path.join(proj, "deck.css"))
 ids = [i for i in deck["order"] if not only or i in only]
-body = "".join(open(f"{proj}/slides/{i}.html").read().replace("<aside>", '<aside style="display:none">') for i in ids)
+body = "".join(_oku(f"{proj}/slides/{i}.html").replace("<aside>", '<aside style="display:none">') for i in ids)
 HERE = os.path.dirname(os.path.abspath(__file__))
 FACES = (f"@font-face{{font-family:'DejaVu Sans';src:url('file://{HERE}/fonts/DejaVuSans.woff')}}"
          f"@font-face{{font-family:'DejaVu Sans Bold';src:url('file://{HERE}/fonts/DejaVuSans-Bold.woff')}}")
@@ -33,7 +38,8 @@ html = f"""<html><head><meta charset="utf-8"><style>{FACES}*{{margin:0;padding:0
 section{{width:1920px;height:1080px;position:relative;overflow:hidden;margin-bottom:20px}}
 {css}</style></head><body>{body}</body></html>"""
 hp = os.path.join(outdir, "_preview.html")
-open(hp, "w").write(html)
+with open(hp, "w", encoding="utf-8") as f:
+    f.write(html)
 
 with sync_playwright() as p:
     exe = os.environ.get("CHROMIUM") or next(iter(glob.glob("/opt/pw-browsers/chromium-*/chrome-linux*/chrome")), None)
@@ -91,7 +97,7 @@ for k in range(0, len(ids), 8):
 
 big = []
 for f in glob.glob(os.path.join(proj, "slides", "*.html")):
-    for s in re.findall(r"<svg.*?</svg>", open(f).read(), re.S):
+    for s in re.findall(r"<svg.*?</svg>", _oku(f), re.S):
         if len(s.encode()) > 52000:
             big.append((os.path.basename(f), len(s.encode())))
 

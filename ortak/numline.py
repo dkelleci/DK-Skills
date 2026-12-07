@@ -1,4 +1,4 @@
-from texsvg import render, paths, SCALE
+from texsvg import render, paths, SCALE, esc_attr
 from tema import DARK, BLUE, CARD
 
 ACC = BLUE   # aralık rengi
@@ -59,4 +59,4 @@ def numline(lo, hi, width=1000, ticks=(), segs=(), color=ACC, bg=CARD, label_px=
     H = height or (ay + 20 + 52)
     W = width
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
-            f'aria-label="{aria}" style="width:{W}px;height:{H}px;flex-shrink:0">' + "".join(els) + "</svg>")
+            f'aria-label="{esc_attr(aria)}" style="width:{W}px;height:{H}px;flex-shrink:0">' + "".join(els) + "</svg>")

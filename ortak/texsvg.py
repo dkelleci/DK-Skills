@@ -48,20 +48,23 @@ def render(tex, display=True):
     key = hashlib.md5(("xe-dv|" + tex + str(display)).encode()).hexdigest()
     cp = os.path.join(CACHE, key + ".json")
     if os.path.exists(cp):
-        return json.load(open(cp))
+        with open(cp, encoding="utf-8") as f:
+            return json.load(f)
     wd = os.path.join(CACHE, key)
     os.makedirs(wd, exist_ok=True)
     if tex.startswith("TEXT:"):
         body = r"\begin{preview}\mbox{" + tex[5:] + r"}\end{preview}"
     else:
         body = r"\begin{preview}\mbox{$" + (r"\displaystyle " if display else "") + tex + r"$}\end{preview}"
-    open(os.path.join(wd, "f.tex"), "w").write(PREAMBLE + body + "\n\\end{document}\n")
+    with open(os.path.join(wd, "f.tex"), "w", encoding="utf-8") as f:
+        f.write(PREAMBLE + body + "\n\\end{document}\n")
     r = subprocess.run(["xelatex", "-interaction=nonstopmode", "-halt-on-error", "f.tex"],
                        cwd=wd, capture_output=True, text=True)
     if not os.path.exists(os.path.join(wd, "f.pdf")):
         raise RuntimeError("LaTeX hatası: " + tex + "\n" + r.stdout[-1500:])
     subprocess.run(["pdftocairo", "-svg", "f.pdf", "f.svg"], cwd=wd, check=True)
-    svg = open(os.path.join(wd, "f.svg")).read()
+    with open(os.path.join(wd, "f.svg"), encoding="utf-8") as f:
+        svg = f.read()
     W, H = map(float, re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', svg).groups())
     glyphs = {g: d for g, d in re.findall(r'<g id="([^"]+)">\s*<path[^>]*?d="([^"]*)"', svg)}
     fills, strokes = [], []
@@ -83,8 +86,14 @@ def render(tex, display=True):
         else:
             fills.append(toks)
     res = {"fills": fills, "strokes": strokes, "w": W, "h": H}
-    json.dump(res, open(cp, "w"))
+    with open(cp, "w", encoding="utf-8") as f:
+        json.dump(res, f)
     return res
+
+
+def esc_attr(s):
+    """SVG/HTML öznitelik değeri için kaçış (aria-label vb.)."""
+    return str(s).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
 
 
 def _fmt(toks, s, dx, dy):
@@ -119,7 +128,7 @@ def formula_svg(tex, px=32, color=DARK, display=True, label=None):
     sc = px * SCALE / 10
     els, w, h = paths(tex, sc, 0, 0, color, display)
     W, H = round(w, 1), round(h, 1)
-    lb = (label or tex).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
+    lb = esc_attr(label or tex)
     s = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
          f'aria-label="{lb}" style="width:{W}px;height:{H}px;flex-shrink:0">' + "".join(els) + "</svg>")
     return s, W, H

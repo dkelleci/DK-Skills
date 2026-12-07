@@ -1,5 +1,5 @@
 """Genel çizim yardımcıları ve hazır alan modelleri (etiketler LaTeX yolları)."""
-from texsvg import render, paths, lab
+from texsvg import render, paths, lab, esc_attr
 from tema import DARK, BLUE, GARNET, GOLD, LBLUE, LGOLD, LGARNET, BG2, GRAY
 
 NAVY = DARK      # eski adlar (geriye uyum)
@@ -9,7 +9,7 @@ LORA = LGOLD
 
 def svg(W, H, body, aria):
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
-            f'aria-label="{aria}" style="width:{W}px;height:{H}px;flex-shrink:0">' + body + "</svg>")
+            f'aria-label="{esc_attr(aria)}" style="width:{W}px;height:{H}px;flex-shrink:0">' + body + "</svg>")
 
 
 def rect(x, y, w, h, fill, stroke=NAVY, sw=2.5, dash=None):

@@ -54,6 +54,8 @@ def inter(P1, d1, P2, d2):
     a1, a2 = math.radians(d1), math.radians(d2)
     u1, u2 = (math.cos(a1), math.sin(a1)), (math.cos(a2), math.sin(a2))
     den = u1[0] * u2[1] - u1[1] * u2[0]
+    if abs(den) < 1e-12:
+        raise ValueError(f"inter: doğrultular paralel ({d1}° ve {d2}°)")
     t = ((P2[0] - P1[0]) * u2[1] - (P2[1] - P1[1]) * u2[0]) / den
     return (P1[0] + t * u1[0], P1[1] + t * u1[1])
 
@@ -160,6 +162,8 @@ class Geo:
         """a'dan b'ye ışın; b'nin ext birim ötesine uzar, ucunda ok."""
         A, B = self._q(a), self._q(b)
         L = math.dist(A, B)
+        if L < 1e-12:
+            raise ValueError(f"ray: {a} ve {b} noktaları aynı, doğrultu belirsiz")
         E = lerp(A, B, (L + ext) / L)
         self.ext += [A, E]
         self.ops.append(("line", (A, E, col, w or self.sw, dash, "end" if arrow else None)))
@@ -168,6 +172,8 @@ class Geo:
     def line(self, a, b, e1=0.8, e2=0.8, col=DARK, w=None, dash=None, arrows=False):
         A, B = self._q(a), self._q(b)
         L = math.dist(A, B)
+        if L < 1e-12:
+            raise ValueError(f"line: {a} ve {b} noktaları aynı, doğrultu belirsiz")
         S, E = lerp(A, B, -e1 / L), lerp(A, B, (L + e2) / L)
         self.ext += [S, E]
         self.ops.append(("line", (S, E, col, w or self.sw, dash, "both" if arrows else None)))
@@ -374,7 +380,7 @@ class Geo:
         for tex, x, y, dx, dy, px, col in labs:
             late += self._lab(tex, X(x) + dx, Y(y) + dy, px, col)
         return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
-                f'aria-label="{aria}" style="width:{W}px;height:{H}px;flex-shrink:0">' + b + late + "</svg>")
+                f'aria-label="{texsvg.esc_attr(aria)}" style="width:{W}px;height:{H}px;flex-shrink:0">' + b + late + "</svg>")
 
     def _labsize(self, tex, px):
         rd = render(tex)
