@@ -12,6 +12,7 @@ Kullanım:
 Dünya koordinatları y yukarı. Çizim, nokta ve etiketleri saracak biçimde otomatik kırpılır.
 Yardımcılar: pol(P, uzunluk, derece) kutupsal nokta, inter(P1, d1, P2, d2) iki ışının kesişimi,
 angle_at(V, A, B) V köşesindeki açının ölçüsü (derece, 0–180), refl(P, A, B) AB doğrusuna göre yansıma.
+Kenar uzunluğu etiketi: g.side("A", "B", "12") (şeklin dışına; ref ve flip ile yön seçilir).
 """
 import math
 from texsvg import render, paths
@@ -181,6 +182,24 @@ class Geo:
 
     def par(self, a, b, n=1, col=DARK, t=0.5):
         self.ops.append(("par", (self._q(a), self._q(b), n, col, t)))
+
+    def side(self, a, b, t, ref=None, d=12, px=None, col=DARK, flip=False):
+        """a-b kenarının ortasına uzunluk etiketi; ref noktasından (varsayılan: noktaların ağırlık merkezi)
+        uzak yana, etiket kutusu kenara d piksel mesafede. flip=True öbür yana koyar."""
+        A, B = self._q(a), self._q(b)
+        M = lerp(A, B, 0.5)
+        if ref is None:
+            pts = list(self.P.values())
+            ref = (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts))
+        else:
+            ref = self._q(ref)
+        g = direc(A, B)
+        n = (math.cos(math.radians(g + 90)), math.sin(math.radians(g + 90)))
+        if ((M[0] - ref[0]) * n[0] + (M[1] - ref[1]) * n[1] < 0) != flip:
+            n = (-n[0], -n[1])
+        w, h = self._labsize(t, px or self.lpx)
+        dist = d + 0.5 * (abs(n[0]) * w + abs(n[1]) * h)
+        self.txt(M[0], M[1], t, px=px, col=col, dx=n[0] * dist, dy=-n[1] * dist)
 
     def txt(self, x, y, tex, px=None, col=DARK, dx=0, dy=0):
         if not isinstance(x, (int, float)):
