@@ -51,3 +51,14 @@ d.write({"s0": ("Kapak ve dersin hedefi", "cover"), ...}, fonts=(regular_src, bo
 - Teslim PDF'i `../ortak/vektor_pdf.py` ile basılır: resim sayısı 0, yazı tipleri gömülü olmalı (betik denetler). Slides'ın kendi PDF dışa aktarması slaytları resim olarak kaydettiği için kullanılmaz.
 
 Yeni bir çizim türü gerektiğinde ilgili modüle eklenir ve bu depoya işlenir; böylece sonraki sunular hazır bulur.
+
+## Şekil denetimi (`ortak/geo.py`, otomatik)
+
+Her `Geo.svg()` çağrısında çizim hesapla denetlenir; sonuçlar build sonunda **"Şekil uyarıları"** başlığıyla listelenir (`Deck.write` yazdırır; elle: `geo.rapor()`). Uyarılar hata değildir, sunu yine üretilir ve yayımlanabilir; ama her uyarı ya düzeltilir ya da teslim özetinde slaytıyla birlikte belirtilir.
+
+- **Etiket–çizgi çakışması:** `side()` ve `txt()` etiketlerinin kutusu (4 px payla) tüm çizgiler, yaylar, işaretler, noktalar ve öteki etiketlerle karşılaştırılır. Çakışan `side()` etiketi için önce başka yerler denenir (kenarın öbür yanı, kenar boyunca kaydırma, biraz uzaklaştırma); `txt()` etiketi küçük adımlarla itilir.
+- **Kısa parça:** etiket, yazıldığı parçadan uzunsa uyarılır.
+- **Nokta–doğru:** `g.on("M", "B", "E")` ile M'nin BE doğrusu üzerinde çizilmiş bir parçada olması gerektiği bildirilir; değilse uyarılır (doğru çizgisi noktaya kadar uzatılmamış gibi yapım hataları).
+- **Bilgi soru metnindeyse etiket şart değil:** Uzunlukların hepsini şekle yazmak zorunlu değildir. Soru metninde de yazılı olan bir değerin etiketi `metinde=True` ile işaretlenir (`g.side(..., metinde=True)`, `g.txt(..., metinde=True)`); yer bulamazsa ya da parçaya sığmazsa **ilk geri dönüş olarak şekilden kaldırılır** ve bu da uyarı listesinde görünür. Sorulan değer (x, ?) ve yalnızca şekilde verilen bilgi asla `metinde=True` yapılmaz.
+- Çözülemeyen uyarıda sıra: etiketi `metinde=True` yapmak (bilgi metindeyse) → şekli büyütmek ya da yerleşimi değiştirmek → sorudaki oranları, etiket rahat sığacak biçimde değiştirmek → olmuyorsa yayımlamak ve teslim özetinde o slaytı belirtmek.
+- `preview.py`, her şekli gerçek boyutunun iki katında `sekiller/<slayt>-<n>.png` olarak da kaydeder; temas sayfalarında görünmeyecek kadar küçük çakışmalar için bunlara tek tek bakılır.

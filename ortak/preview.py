@@ -7,6 +7,8 @@ python3 preview.py <project_klasörü> <çıktı_klasörü> [slayt_id ...]
 - Görünen öğelerin alt sınırı 1000 px'i ya da sağ sınırı 1800 px'i aşan slaytları OVER ile işaretler.
 - 52 KB'ı aşan SVG'leri bildirir.
 - Soru alanından altın ayraca taşan içeriği (formül, şekil, metin) bildirir.
+- Her şekli (formül dışındaki SVG) gerçek boyutunun iki katında sekiller/<slayt>-<n>.png olarak kaydeder:
+  etiket-çizgi çakışmaları temas sayfalarında görünmeyecek kadar küçük olabilir, bunlara tek tek bakılır.
 """
 import glob
 import json
@@ -59,6 +61,24 @@ with sync_playwright() as p:
       }); return out; }""")
     for sid in ids:
         pg.locator(f"section#{sid}").screenshot(path=os.path.join(outdir, f"{sid}.png"))
+    # şekiller: 2× büyütülmüş tek tek görüntüler
+    sd = os.path.join(outdir, "sekiller")
+    os.makedirs(sd, exist_ok=True)
+    for f in glob.glob(os.path.join(sd, "*.png")):
+        os.remove(f)
+    pg2 = b.new_page(viewport={"width": 1920, "height": 1080}, device_scale_factor=2)
+    pg2.goto("file://" + os.path.abspath(hp))
+    pg2.wait_for_timeout(500)
+    nfig = 0
+    for sid in ids:
+        figs = pg2.locator(f"section#{sid} svg:not([aria-label^='formül'])")
+        for j in range(figs.count()):
+            el = figs.nth(j)
+            bb = el.bounding_box()
+            if not bb or bb["width"] < 120 or bb["height"] < 80:
+                continue
+            el.screenshot(path=os.path.join(sd, f"{sid}-{j + 1}.png"))
+            nfig += 1
     b.close()
 
 for k in range(0, len(ids), 8):
@@ -79,3 +99,4 @@ print(f"{len(ids)} slayt önizlendi; {len(range(0, len(ids), 8))} temas sayfası
 print("Taşan slaytlar:", over or "yok")
 print("Ayıraca taşan sorular (slayt, px):", ayrac or "yok")
 print("52 KB'ı aşan SVG:", big or "yok")
+print(f"{nfig} şekil 2× büyütülerek {os.path.join(outdir, 'sekiller')} klasörüne kaydedildi; çakışma için tek tek bakın.")

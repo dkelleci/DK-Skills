@@ -21,6 +21,28 @@ import texsvg
 
 SC = texsvg.SCALE
 
+# Şekil denetimi uyarıları (etiket-çizgi çakışması, kısa parça, doğru dışında kalan nokta).
+# Hata değildir: çizim yine üretilir; uyarılar build sonunda listelenir (slides.Deck.write, rapor()).
+UYARILAR = []
+
+
+def uyari(msg):
+    if msg not in UYARILAR:
+        UYARILAR.append(msg)
+
+
+def rapor(out=None):
+    """Toplanan şekil uyarılarını yazdırır ve listeyi döndürür."""
+    import sys as _s
+    out = out or _s.stdout
+    if UYARILAR:
+        print(f"Şekil uyarıları ({len(UYARILAR)}):", file=out)
+        for m in UYARILAR:
+            print("  - " + m, file=out)
+    else:
+        print("Şekil uyarıları: yok", file=out)
+    return list(UYARILAR)
+
 
 def pol(P, r, deg):
     a = math.radians(deg)
@@ -75,6 +97,14 @@ def _seg_in_rect(P, Q, x0, y0, x1, y1):
     return (t1 - t0) * math.hypot(dx, dy)
 
 
+def _uzak(P, A, B):
+    """P noktasının AB doğrusuna uzaklığı (dünya birimi)."""
+    L = math.dist(A, B)
+    if L < 1e-12:
+        return math.dist(P, A)
+    return abs((B[0] - A[0]) * (A[1] - P[1]) - (A[0] - P[0]) * (B[1] - A[1])) / L
+
+
 def _ov(a, b):
     w = min(a[2], b[2]) - max(a[0], b[0])
     h = min(a[3], b[3]) - max(a[1], b[1])
@@ -100,6 +130,9 @@ class Geo:
         self.ops = []          # (tür, veri) — çizim sırası
         self.ext = []          # sınır kutusu için dünya noktaları
         self.labs = []         # (tex, dünya x, dünya y, piksel dx, dy, px, renk)
+        self._side = {}        # labs indeksi -> (a, b, d, flip, px): side() etiketleri yeniden konabilir
+        self._on = []          # (nokta adı, a, b): nokta, ab doğrusu üzerinde çizilmiş bir parçada olmalı
+        self._metinde = set()  # labs indeksleri: bilgisi soru metninde de olan, gerekirse kaldırılabilen etiketler
 
     # ---- noktalar
     def _q(self, a):
@@ -183,7 +216,7 @@ class Geo:
     def par(self, a, b, n=1, col=DARK, t=0.5):
         self.ops.append(("par", (self._q(a), self._q(b), n, col, t)))
 
-    def side(self, a, b, t, ref=None, d=12, px=None, col=DARK, flip=False):
+    def side(self, a, b, t, ref=None, d=12, px=None, col=DARK, flip=False, metinde=False):
         """a-b kenarının ortasına uzunluk etiketi; ref noktasından (varsayılan: noktaların ağırlık merkezi)
         uzak yana, etiket kutusu kenara d piksel mesafede. flip=True öbür yana koyar."""
         A, B = self._q(a), self._q(b)
@@ -199,9 +232,19 @@ class Geo:
             n = (-n[0], -n[1])
         w, h = self._labsize(t, px or self.lpx)
         dist = d + 0.5 * (abs(n[0]) * w + abs(n[1]) * h)
-        self.txt(M[0], M[1], t, px=px, col=col, dx=n[0] * dist, dy=-n[1] * dist)
+        self._side[len(self.labs)] = (A, B, d, n)
+        self.txt(M[0], M[1], t, px=px, col=col, dx=n[0] * dist, dy=-n[1] * dist, metinde=metinde)
 
-    def txt(self, x, y, tex, px=None, col=DARK, dx=0, dy=0):
+    def on(self, name, a, b):
+        """Denetim: name noktası ab doğrusu üzerindeki çizilmiş bir parçanın üzerinde olmalı
+        (ör. g.on("M", "B", "E"): M, d2 doğrusu çizgisinin dışında kalırsa uyarı verir)."""
+        self._on.append((name, a, b))
+
+    def txt(self, x, y, tex, px=None, col=DARK, dx=0, dy=0, metinde=False):
+        """metinde=True: bu bilgi soru metninde de yazılı; etiket yer bulamazsa şekilden kaldırılabilir.
+        Sorulan değer (x, ?) ya da yalnızca şekilde verilen bilgi için kullanılmaz."""
+        if metinde:
+            self._metinde.add(len(self.labs))
         if not isinstance(x, (int, float)):
             dx, dy = y if isinstance(y, tuple) else (0, 0)
             x, y = self._q(x)
@@ -217,11 +260,12 @@ class Geo:
                 k = min((fit[0] - 2 * self.pad) / max(bw, 1), (fit[1] - 2 * self.pad) / max(bh, 1))
                 self.u *= k
         u, pad = self.u, self.pad
-        plabs, angpos = self._place(u)
+        labs = self._fix_labels(u, aria, check=not getattr(self, "_olcum", False))
+        plabs, angpos = self._place(u, labs)
         boxes = []
         for tex, x, y in plabs:
             boxes.append((tex, x, y, 0, 0, self.lpx))
-        for tex, x, y, dx, dy, px, col in self.labs:
+        for tex, x, y, dx, dy, px, col in labs:
             boxes.append((tex, x, y, dx, dy, px))
         xs = [p[0] for p in self.ext]
         ys = [p[1] for p in self.ext]
@@ -327,7 +371,7 @@ class Geo:
                 late += f'<circle cx="{X(P[0]):.1f}" cy="{Y(P[1]):.1f}" r="5.5" fill="{col}"/>'
         for tex, x, y in plabs:
             late += self._lab(tex, X(x), Y(y), self.lpx, DARK)
-        for tex, x, y, dx, dy, px, col in self.labs:
+        for tex, x, y, dx, dy, px, col in labs:
             late += self._lab(tex, X(x) + dx, Y(y) + dy, px, col)
         return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
                 f'aria-label="{aria}" style="width:{W}px;height:{H}px;flex-shrink:0">' + b + late + "</svg>")
@@ -336,8 +380,8 @@ class Geo:
         rd = render(tex)
         return rd["w"] * px * SC / 10, rd["h"] * px * SC / 10
 
-    def _place(self, u):
-        """Nokta ve açı etiketlerini çizgilerle ve birbirleriyle çakışmayacak yerlere koyar (dünya koordinatı)."""
+    def _segs(self, u):
+        """Çizimdeki tüm çizgi, yay ve işaretlerin piksel (y yukarı) parçaları."""
         segs = []
         for k, d in self.ops:
             if k == "line":
@@ -368,10 +412,15 @@ class Geo:
                 A, B, n, col, t = d
                 M_ = lerp(A, B, t)
                 segs.append((pol(M_, 12 / u, direc(A, B)), pol(M_, 12 / u, direc(A, B) + 180)))
-        segs = [((P[0] * u, P[1] * u), (Q[0] * u, Q[1] * u)) for P, Q in segs]
+        return [((P[0] * u, P[1] * u), (Q[0] * u, Q[1] * u)) for P, Q in segs]
+
+    def _place(self, u, labs=None):
+        """Nokta ve açı etiketlerini çizgilerle ve birbirleriyle çakışmayacak yerlere koyar (dünya koordinatı)."""
+        labs = self.labs if labs is None else labs
+        segs = self._segs(u)
         dots = [(d[0][0] * u, d[0][1] * u) for k, d in self.ops if k == "dot"]
         boxes = []
-        for tex, x, y, dx, dy, px, col in self.labs:
+        for tex, x, y, dx, dy, px, col in labs:
             w, h = self._labsize(tex, px)
             cx, cy = x * u + dx, y * u - dy
             boxes.append((cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2))
@@ -448,11 +497,114 @@ class Geo:
             angpos[i] = (cx / u, cy / u)
         return plabs, angpos
 
+    # ---- denetim
+    def _fix_labels(self, u, aria, check=True):
+        """Uzunluk ve serbest etiketleri (side, txt) çizgilerle, noktalarla ve birbirleriyle çakışmaya karşı denetler.
+        side() etiketleri için önce başka yerler denenir (öbür yan, kenar boyunca kaydırma, biraz uzaklaştırma);
+        txt() etiketleri küçük adımlarla itilir. Çözülemeyen çakışma, kısa parça ve doğru dışında kalan nokta
+        UYARILAR'a yazılır; çizim yine üretilir (yayımlamayı durdurmaz)."""
+        segs = self._segs(u)
+        dots = [(d[0][0] * u, d[0][1] * u) for k, d in self.ops if k == "dot"]
+        pts = [(P[0] * u, P[1] * u) for P in self.P.values()]
+        m = 4
+
+        def box(x, y, dx, dy, w, h):
+            cx, cy = x * u + dx, y * u - dy
+            return (cx - w / 2 - m, cy - h / 2 - m, cx + w / 2 + m, cy + h / 2 + m)
+
+        def cost(b, others):
+            c = 0.0
+            for P, Q in segs:
+                c += _seg_in_rect(P, Q, *b)
+            for D in dots + pts:
+                if b[0] - 3 < D[0] < b[2] + 3 and b[1] - 3 < D[1] < b[3] + 3:
+                    c += 40
+            for o in others:
+                c += _ov(b, o) * 0.5
+            return c
+
+        out = list(self.labs)
+        placed = []
+        for i, (tex, x, y, dx, dy, px, col) in enumerate(self.labs):
+            w, h = self._labsize(tex, px)
+            b0 = box(x, y, dx, dy, w, h)
+            best = (cost(b0, placed), dx, dy)
+            if best[0] > 0.5:
+                cands = []
+                if i in self._side:
+                    A, B, d, n = self._side[i]
+                    for sgn in (1, -1):
+                        nn = (n[0] * sgn, n[1] * sgn)
+                        for t in (0.5, 0.38, 0.62, 0.26, 0.74):
+                            for extra in (0, 8, 16):
+                                Mx, My = lerp(A, B, t)
+                                dist = d + extra + 0.5 * (abs(nn[0]) * w + abs(nn[1]) * h)
+                                cands.append((Mx, My, nn[0] * dist, -nn[1] * dist,
+                                              (sgn < 0) * 2 + abs(t - 0.5) * 6 + extra * 0.1))
+                else:
+                    for r_ in (6, 12, 20, 28):
+                        for a in range(0, 360, 45):
+                            cands.append((x, y, dx + r_ * math.cos(math.radians(a)), dy - r_ * math.sin(math.radians(a)),
+                                          r_ * 0.15))
+                pick = None
+                for (xx, yy, ddx, ddy, pen) in cands:
+                    c = cost(box(xx, yy, ddx, ddy, w, h), placed)
+                    if pick is None or c + pen * 0.01 < pick[0] + pick[1] * 0.01:
+                        pick = (c, pen, ddx, ddy, xx, yy)
+                if pick and pick[0] < best[0]:
+                    best = (pick[0], pick[2], pick[3])
+                    _, _, dx, dy, x, y = pick
+                    out[i] = (tex, x, y, dx, dy, px, col)
+            kisa = False
+            if i in self._side:
+                A, B, d, n = self._side[i]
+                L = math.dist(A, B) * u
+                g = math.radians(direc(A, B))
+                kisa = L < abs(math.cos(g)) * w + abs(math.sin(g)) * h + 8
+            if best[0] > 0.5 or kisa:
+                if i in self._metinde:
+                    # ilk geri dönüş: bilgi soru metninde var, etiket şekilden kaldırılır
+                    out[i] = None
+                    if check:
+                        uyari(f"{aria}: '{tex}' etiketi yer bulamadığı için şekilden kaldırıldı (bilgi soru metninde).")
+                    continue
+                if check and best[0] > 0.5:
+                    uyari(f"{aria}: '{tex}' etiketi çizgiye ya da başka bir etikete değiyor. Bilgi soru metninde "
+                          f"varsa metinde=True ile işaretleyin; yoksa şekli büyütün, oranı değiştirin ya da etiketi taşıyın.")
+                elif check:
+                    uyari(f"{aria}: '{tex}' etiketi kısa bir parçaya yazıldı, parçaya sığmıyor. Bilgi soru metninde "
+                          f"varsa metinde=True ile işaretleyin; yoksa şekli büyütün ya da oranı değiştirin.")
+            placed.append(box(x, y, dx, dy, w, h))
+        if check:
+            for name, a, b in self._on:
+                P, A0, B0 = self.P[name], self._q(a), self._q(b)
+                ok = False
+                for k, dd in self.ops:
+                    if k != "line":
+                        continue
+                    S0, S1 = dd[0], dd[1]
+                    if _uzak(S0, A0, B0) > 1e-6 or _uzak(S1, A0, B0) > 1e-6:
+                        continue
+                    L2 = (S1[0] - S0[0]) ** 2 + (S1[1] - S0[1]) ** 2
+                    if L2 < 1e-12:
+                        continue
+                    t = ((P[0] - S0[0]) * (S1[0] - S0[0]) + (P[1] - S0[1]) * (S1[1] - S0[1])) / L2
+                    if -1e-6 <= t <= 1 + 1e-6 and _uzak(P, A0, B0) < 1e-6:
+                        ok = True
+                        break
+                if not ok:
+                    uyari(f"{aria}: {name} noktası {a}{b} doğrusu üzerinde çizilmiş bir parçada değil.")
+        return [o for o in out if o is not None]
+
     def _lab(self, tex, cx, cy, px, col):
         return texsvg.lab(tex, cx, cy, px, col)
 
     def _bbox_px(self):
         import re
-        out = self.svg()
+        self._olcum = True
+        try:
+            out = self.svg()
+        finally:
+            self._olcum = False
         W, H = map(float, re.search(r'width="([\d.]+)" height="([\d.]+)"', out).groups())
         return W - 2 * self.pad, H - 2 * self.pad
