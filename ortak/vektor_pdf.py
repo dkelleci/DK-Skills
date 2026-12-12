@@ -5,6 +5,8 @@ python3 vektor_pdf.py <project_klasörü> <çıktı.pdf>
 - project/deck.json sırasındaki slaytları Chromium ile 1920×1080 sayfalara basar (1440×810 pt).
 - Metin seçilebilir kalır, formül ve şekiller SVG olduğu için vektördür, DejaVu yazı tipleri gömülür.
 - Konuşmacı notları (<aside>) PDF'e girmez.
+- Unvan (Title) ve XMP meta verisi boş bırakılır: Chromium varsayılan olarak HTML başlığını/dosya adını Unvan'a
+  yazar ve Acrobat bunu dosya adı yerine gösterir. Basımdan sonra pikepdf ile silinir (`pip install pikepdf`).
 - Basıştan sonra denetler: `pdfimages -list` ile resim sayısı 0, `pdffonts` ile tüm yazı tipleri gömülü,
   sayfa sayısı slayt sayısına eşit olmalı. Biri tutmazsa hata koduyla çıkar.
 
@@ -20,6 +22,7 @@ import subprocess
 import sys
 import tempfile
 
+import pikepdf
 from playwright.sync_api import sync_playwright
 
 proj, out = sys.argv[1], os.path.abspath(sys.argv[2])
@@ -32,7 +35,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # yoksa depodaki woff dosyalarına düşülür.
 FACES = (f"@font-face{{font-family:'DejaVu Sans';src:local('DejaVu Sans'),url('file://{HERE}/fonts/DejaVuSans.woff')}}"
          f"@font-face{{font-family:'DejaVu Sans Bold';src:local('DejaVu Sans Bold'),url('file://{HERE}/fonts/DejaVuSans-Bold.woff')}}")
-html = f"""<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>{deck.get('title', '')}</title><style>
+html = f"""<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title></title><style>
 {FACES}
 @page {{ size: 1920px 1080px; margin: 0; }}
 html, body {{ margin: 0; padding: 0; }}
@@ -56,6 +59,14 @@ with sync_playwright() as p:
            margin={"top": "0", "right": "0", "bottom": "0", "left": "0"})
     b.close()
 os.remove(hp)
+
+# Unvan (Title) ve XMP meta verisini sil: Acrobat dosya adını göstersin
+with pikepdf.open(out, allow_overwriting_input=True) as pdf:
+    if "/Title" in pdf.docinfo:
+        del pdf.docinfo["/Title"]
+    if "/Metadata" in pdf.Root:
+        del pdf.Root["/Metadata"]
+    pdf.save(out)
 
 # denetim
 hata = []
