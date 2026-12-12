@@ -14,7 +14,7 @@ Formül motoru, çizim araçları (`texsvg`, `numline`, `plane`, `figs`, `grafik
 
 ## Gereksinimler
 
-`xelatex` (fontspec, unicode-math, amsmath, preview; DejaVu Sans ve DejaVu Math TeX Gyre), `pdftocairo` (poppler), Python 3 + `playwright` + `Pillow`.
+`xelatex` (fontspec, unicode-math, amsmath, preview; DejaVu Sans ve DejaVu Math TeX Gyre), `pdftocairo` (poppler), Python 3 + `playwright` + `Pillow` + `pikepdf` (PDF Unvan alanını temizlemek için).
 
 ## Kullanım
 
